@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "cmakeMinimumRequired": {"major": 3, "minor": 20, "patch": 0},
+  "configurePresets": [
+    {"name": "ninja-debug", "inherits": "debug", "generator": "Ninja"},
+    {"name": "ninja-release", "inherits": "release", "generator": "Ninja"},
+    {"name": "ninja-profile", "inherits": "profile", "generator": "Ninja"},
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {"BUILD_TESTING": "ON"}
+    },
+    {"name": "debug", "inherits": "base", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
+    {"name": "release", "inherits": "base", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
+    {"name": "profile", "inherits": "base", "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}},
+    {
+      "name": "sanitize",
+      "inherits": "debug",
+      "cacheVariables": {"STONEWALL_ENABLE_ASAN": "ON", "STONEWALL_ENABLE_UBSAN": "ON"}
+    }
+  ],
+  "buildPresets": [
+    {"name": "ninja-debug", "configurePreset": "ninja-debug"},
+    {"name": "ninja-release", "configurePreset": "ninja-release"},
+    {"name": "ninja-profile", "configurePreset": "ninja-profile"},
+    {"name": "debug", "configurePreset": "debug", "jobs": 2},
+    {"name": "release", "configurePreset": "release", "jobs": 2},
+    {"name": "profile", "configurePreset": "profile", "jobs": 2},
+    {"name": "sanitize", "configurePreset": "sanitize", "jobs": 2}
+  ],
+  "testPresets": [
+    {"name": "ninja-debug", "inherits": "debug", "configurePreset": "ninja-debug"},
+    {"name": "ninja-release", "inherits": "release", "configurePreset": "ninja-release"},
+    {"name": "ninja-profile", "inherits": "profile", "configurePreset": "ninja-profile"},
+    {"name": "debug", "configurePreset": "debug", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
+    {"name": "release", "configurePreset": "release", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
+    {"name": "profile", "configurePreset": "profile", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
+    {"name": "sanitize", "configurePreset": "sanitize", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}}
+  ]
+}
