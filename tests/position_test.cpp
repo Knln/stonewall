@@ -25,15 +25,21 @@ int main() {
         }
     }
 
-    for (const auto& boards : {start.white, start.black}) {
+    for (const auto colour : {Colour::white, Colour::black}) {
         int count = 0;
-        for (const Bitboard board : boards) {
+        for (const Bitboard board : start.pieces(colour)) {
             count += std::popcount(board);
         }
         if (count != 16) {
             std::cerr << "Expected 16 pieces per side\n";
             return 1;
         }
+    }
+
+    if (start.occupied(Colour::white) != 0xffff || start.occupied(Colour::black) != 0xffffULL << 48 ||
+        start.occupied() != 0xffff00000000ffffULL) {
+        std::cerr << "Wrong starting occupancy\n";
+        return 1;
     }
 
     const auto& rights = start.castling;
@@ -45,11 +51,29 @@ int main() {
     }
 
     auto copy = start;
-    copy.white[static_cast<unsigned>(PieceType::pawn)] = 0;
-    copy.side_to_move = Colour::black;
     const auto a2 = *Square::parse("a2");
-    if (copy.at(a2) || !start.at(a2) || start.side_to_move != Colour::white) {
+    const Bitboard mask{Bitboard{1} << a2.index()};
+    copy.set_piece(a2, std::nullopt);
+    copy.side_to_move = Colour::black;
+    if (copy.at(a2) || !start.at(a2) || start.side_to_move != Colour::white ||
+        copy.occupied() != (start.occupied() & ~mask) ||
+        (copy.pieces(Colour::white)[static_cast<unsigned>(PieceType::pawn)] & mask)) {
         std::cerr << "Position copy did not isolate changes\n";
         return 1;
+    }
+
+    copy.set_piece(a2, Piece{Colour::black, PieceType::rook});
+    if (copy.occupied(Colour::black) != (start.occupied(Colour::black) | mask) ||
+        !copy.at(a2) || copy.at(a2)->symbol() != 'r') {
+        std::cerr << "Wrong occupancy after placing a black rook\n";
+        return 1;
+    }
+
+    copy.set_piece(a2, Piece{Colour::white, PieceType::pawn});
+    for (const auto colour : {Colour::white, Colour::black}) {
+        if (copy.occupied(colour) != start.occupied(colour) || copy.pieces(colour) != start.pieces(colour)) {
+            std::cerr << "Replacing the rook did not restore the starting boards\n";
+            return 1;
+        }
     }
 }
