@@ -3,15 +3,14 @@
 #include "chess_square.hpp"
 
 #include <array>
-#include <cstdint>
 #include <optional>
 #include <string_view>
 
 namespace stonewall {
 
-using Bitboard = std::uint64_t;
 enum class Colour { white, black };
 enum class PieceType { pawn, knight, bishop, rook, queen, king };
+using PieceBitboards = std::array<Bitboard, 6>;
 
 struct Piece {
     Colour colour;
@@ -19,6 +18,15 @@ struct Piece {
 
     [[nodiscard]] static constexpr std::string_view fen_symbols(Colour piece_colour) {
         return piece_colour == Colour::white ? "PNBRQK" : "pnbrqk";
+    }
+
+    [[nodiscard]] static constexpr std::optional<Piece> from_fen_symbol(char symbol) {
+        const auto piece_colour = symbol >= 'a' ? Colour::black : Colour::white;
+        const auto type_index = fen_symbols(piece_colour).find(symbol);
+        if (type_index == std::string_view::npos) {
+            return std::nullopt;
+        }
+        return Piece{piece_colour, static_cast<PieceType>(type_index)};
     }
 
     [[nodiscard]] constexpr char fen_symbol() const {
@@ -42,7 +50,8 @@ struct Position {
 
     [[nodiscard]] static std::optional<Position> decode_fen(std::string_view fen);
 
-    [[nodiscard]] constexpr const std::array<Bitboard, 6>& piece_bitboards(Colour colour) const {
+    [[nodiscard]] constexpr const PieceBitboards& piece_bitboards(
+        Colour colour) const {
         return bitboards_by_colour_[static_cast<unsigned>(colour)].piece_bitboards;
     }
 
@@ -54,23 +63,28 @@ struct Position {
         return occupancy(Colour::white) | occupancy(Colour::black);
     }
 
+    // A king can't move onto a defended square, even if the defender is pinned.
+    [[nodiscard]] Bitboard attacks_from(Square origin) const;
+    [[nodiscard]] Bitboard attacks_by(Colour colour) const;
+    [[nodiscard]] bool IsSquareAttacked(Square target, Colour attacker) const;
+
     [[nodiscard]] constexpr std::optional<Piece> piece_on(Square square) const {
-        const Bitboard square_mask{Bitboard{1} << square.bit_index()};
+        const Bitboard square_mask{square.mask()};
         if (!(occupancy() & square_mask)) {
             return std::nullopt;
         }
         const auto colour = (occupancy(Colour::white) & square_mask) ? Colour::white : Colour::black;
         const auto& by_piece_type = piece_bitboards(colour);
-        for (unsigned piece_type_index = 0; piece_type_index < by_piece_type.size(); ++piece_type_index) {
-            if (by_piece_type[piece_type_index] & square_mask) {
-                return Piece{colour, static_cast<PieceType>(piece_type_index)};
+        for (unsigned index = 0; index < by_piece_type.size(); ++index) {
+            if (by_piece_type[index] & square_mask) {
+                return Piece{colour, static_cast<PieceType>(index)};
             }
         }
         return std::nullopt;
     }
 
     constexpr void set_piece(Square square, std::optional<Piece> piece) {
-        const Bitboard square_mask{Bitboard{1} << square.bit_index()};
+        const Bitboard square_mask{square.mask()};
         if (const auto previous_piece = piece_on(square)) {
             auto& bitboards = bitboards_by_colour_[static_cast<unsigned>(previous_piece->colour)];
             bitboards.piece_bitboards[static_cast<unsigned>(previous_piece->type)] &= ~square_mask;
@@ -85,10 +99,10 @@ struct Position {
 
 private:
     struct ColourBitboards {
-        std::array<Bitboard, 6> piece_bitboards;
+        PieceBitboards piece_bitboards;
         Bitboard occupancy{};
 
-        constexpr explicit ColourBitboards(std::array<Bitboard, 6> by_piece_type)
+        constexpr explicit ColourBitboards(PieceBitboards by_piece_type)
             : piece_bitboards{by_piece_type} {
             for (const Bitboard piece_bitboard : piece_bitboards) {
                 occupancy |= piece_bitboard;
