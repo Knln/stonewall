@@ -78,6 +78,12 @@ Bitboard PieceAttacks(Piece piece, unsigned origin, Bitboard occupancy) {
   return 0;
 }
 
+unsigned PopFirstSquare(Bitboard& squares) {
+  const auto index = static_cast<unsigned>(std::countr_zero(squares));
+  squares &= squares - 1;
+  return index;
+}
+
 }  // namespace
 
 Bitboard Position::attacks_from(Square origin) const {
@@ -115,19 +121,17 @@ bool Position::IsSquareAttacked(Square target, Colour attacker) const {
 }
 
 Bitboard Position::attacks_by(Colour colour) const {
-    const Bitboard occupied_squares = occupancy();
-    const auto& by_piece_type = piece_bitboards(colour);
-    Bitboard attacks{};
-    for (unsigned index = 0; index < by_piece_type.size(); ++index) {
-        const Piece piece{colour, static_cast<PieceType>(index)};
-        Bitboard origins = by_piece_type[index];
-        while (origins) {
-            const auto origin = static_cast<unsigned>(std::countr_zero(origins));
-            attacks |= PieceAttacks(piece, origin, occupied_squares);
-            origins &= origins - 1;
-        }
+  const Bitboard occupied_squares = occupancy();
+  const auto& by_piece_type = piece_bitboards(colour);
+  Bitboard attacks{};
+  for (unsigned index = 0; index < by_piece_type.size(); ++index) {
+    const Piece piece{colour, static_cast<PieceType>(index)};
+    Bitboard origins = by_piece_type[index];
+    while (origins) {
+      attacks |= PieceAttacks(piece, PopFirstSquare(origins), occupied_squares);
     }
-    return attacks;
+  }
+  return attacks;
 }
 
-}
+}  // namespace stonewall

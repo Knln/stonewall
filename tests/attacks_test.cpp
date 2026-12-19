@@ -4,7 +4,12 @@
 #include <iostream>
 #include <string_view>
 
-using namespace stonewall;
+using stonewall::Bitboard;
+using stonewall::Colour;
+using stonewall::Piece;
+using stonewall::PieceType;
+using stonewall::Position;
+using stonewall::Square;
 
 static Bitboard squares(std::initializer_list<std::string_view> coordinates) {
     Bitboard result{};
