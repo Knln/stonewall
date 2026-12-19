@@ -86,9 +86,9 @@ Bitboard Position::attacks_by(Colour colour) const {
     const Bitboard occupied_squares = occupancy();
     const auto& by_piece_type = piece_bitboards(colour);
     Bitboard attacks{};
-    for (unsigned piece_type_index = 0; piece_type_index < by_piece_type.size(); ++piece_type_index) {
-        const Piece piece{colour, static_cast<PieceType>(piece_type_index)};
-        Bitboard origins = by_piece_type[piece_type_index];
+    for (unsigned index = 0; index < by_piece_type.size(); ++index) {
+        const Piece piece{colour, static_cast<PieceType>(index)};
+        Bitboard origins = by_piece_type[index];
         while (origins) {
             const auto origin = static_cast<unsigned>(std::countr_zero(origins));
             attacks |= piece_attacks(piece, origin, occupied_squares);

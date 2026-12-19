@@ -10,6 +10,7 @@ namespace stonewall {
 
 enum class Colour { white, black };
 enum class PieceType { pawn, knight, bishop, rook, queen, king };
+using PieceBitboards = std::array<Bitboard, 6>;
 
 struct Piece {
     Colour colour;
@@ -49,7 +50,8 @@ struct Position {
 
     [[nodiscard]] static std::optional<Position> decode_fen(std::string_view fen);
 
-    [[nodiscard]] constexpr const std::array<Bitboard, 6>& piece_bitboards(Colour colour) const {
+    [[nodiscard]] constexpr const PieceBitboards& piece_bitboards(
+        Colour colour) const {
         return bitboards_by_colour_[static_cast<unsigned>(colour)].piece_bitboards;
     }
 
@@ -72,9 +74,9 @@ struct Position {
         }
         const auto colour = (occupancy(Colour::white) & square_mask) ? Colour::white : Colour::black;
         const auto& by_piece_type = piece_bitboards(colour);
-        for (unsigned piece_type_index = 0; piece_type_index < by_piece_type.size(); ++piece_type_index) {
-            if (by_piece_type[piece_type_index] & square_mask) {
-                return Piece{colour, static_cast<PieceType>(piece_type_index)};
+        for (unsigned index = 0; index < by_piece_type.size(); ++index) {
+            if (by_piece_type[index] & square_mask) {
+                return Piece{colour, static_cast<PieceType>(index)};
             }
         }
         return std::nullopt;
@@ -96,10 +98,10 @@ struct Position {
 
 private:
     struct ColourBitboards {
-        std::array<Bitboard, 6> piece_bitboards;
+        PieceBitboards piece_bitboards;
         Bitboard occupancy{};
 
-        constexpr explicit ColourBitboards(std::array<Bitboard, 6> by_piece_type)
+        constexpr explicit ColourBitboards(PieceBitboards by_piece_type)
             : piece_bitboards{by_piece_type} {
             for (const Bitboard piece_bitboard : piece_bitboards) {
                 occupancy |= piece_bitboard;
