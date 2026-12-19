@@ -1,10 +1,32 @@
 #include "chess_position.hpp"
 
+#include <array>
 #include <charconv>
-#include <ranges>
+#include <cstddef>
+#include <optional>
+#include <string_view>
 
 namespace stonewall {
 namespace {
+
+using FenFields = std::array<std::string_view, 6>;
+
+std::optional<FenFields> SplitFenFields(std::string_view fen) {
+  FenFields fields;
+  for (std::size_t i = 0; i < fields.size() - 1; ++i) {
+    const auto space = fen.find(' ');
+    if (space == 0 || space == std::string_view::npos) {
+      return std::nullopt;
+    }
+    fields[i] = fen.substr(0, space);
+    fen.remove_prefix(space + 1);
+  }
+  if (fen.empty() || fen.contains(' ')) {
+    return std::nullopt;
+  }
+  fields.back() = fen;
+  return fields;
+}
 
 bool parse_piece_placement(std::string_view piece_placement, Position& position) {
     int rank_index{7};
@@ -63,17 +85,13 @@ bool parse_move_counter(std::string_view field, unsigned& counter) {
 }
 
 std::optional<Position> Position::decode_fen(std::string_view fen) {
-    std::array<std::string_view, 6> fields{};
-    std::size_t field_count{0};
-    for (auto field : fen | std::views::split(' ')) {
-        if (field.empty() || field_count == fields.size()) {
-            return std::nullopt;
-        }
-        fields[field_count++] = std::string_view{field};
+    const auto fields = SplitFenFields(fen);
+    if (!fields) {
+        return std::nullopt;
     }
     const auto& [piece_placement, active_colour, castling_field, en_passant_target,
-                 halfmove_field, fullmove_field] = fields;
-    if (field_count != fields.size() || (active_colour != "w" && active_colour != "b")) {
+                 halfmove_field, fullmove_field] = *fields;
+    if (active_colour != "w" && active_colour != "b") {
         return std::nullopt;
     }
 
