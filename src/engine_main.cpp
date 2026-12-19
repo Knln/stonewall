@@ -4,11 +4,11 @@
 #include <string_view>
 
 static void print_position(const stonewall::Position& position) {
-    for (char rank_digit = '8'; rank_digit >= '1'; --rank_digit) {
-        std::cout << rank_digit;
-        for (char file_letter = 'a'; file_letter <= 'h'; ++file_letter) {
-            const char square_name[]{file_letter, rank_digit, '\0'};
-            const auto piece = position.piece_on(stonewall::Square::from_algebraic(square_name).value());
+    for (int rank_index = 7; rank_index >= 0; --rank_index) {
+        std::cout << rank_index + 1;
+        for (int file_index = 0; file_index < 8; ++file_index) {
+            const auto square = stonewall::Square::from_file_rank(file_index, rank_index).value();
+            const auto piece = position.piece_on(square);
             std::cout << ' ' << (piece ? piece->fen_symbol() : '.');
         }
         std::cout << '\n';

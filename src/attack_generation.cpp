@@ -13,22 +13,14 @@ struct Offset {
     int rank;
 };
 
-constexpr bool on_board(int file, int rank) {
-    return file >= 0 && file < 8 && rank >= 0 && rank < 8;
-}
-
-constexpr Bitboard square_mask(int file, int rank) {
-    return Bitboard{1} << (8 * rank + file);
-}
-
 consteval std::array<Bitboard, 64> make_attack_table(std::initializer_list<Offset> offsets) {
     std::array<Bitboard, 64> attacks{};
     for (unsigned origin = 0; origin < attacks.size(); ++origin) {
         for (const auto [file_step, rank_step] : offsets) {
             const int file = static_cast<int>(origin % 8) + file_step;
             const int rank = static_cast<int>(origin / 8) + rank_step;
-            if (on_board(file, rank)) {
-                attacks[origin] |= square_mask(file, rank);
+            if (const auto target = Square::from_file_rank(file, rank)) {
+                attacks[origin] |= target->mask();
             }
         }
     }
@@ -52,10 +44,9 @@ Bitboard sliding_attacks(unsigned origin, Bitboard occupancy, std::span<const Of
     for (const auto [file_step, rank_step] : directions) {
         int file = static_cast<int>(origin % 8) + file_step;
         int rank = static_cast<int>(origin / 8) + rank_step;
-        while (on_board(file, rank)) {
-            const Bitboard target = square_mask(file, rank);
-            attacks |= target;
-            if (occupancy & target) {
+        while (const auto target = Square::from_file_rank(file, rank)) {
+            attacks |= target->mask();
+            if (occupancy & target->mask()) {
                 break;
             }
             file += file_step;

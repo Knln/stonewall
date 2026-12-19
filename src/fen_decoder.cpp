@@ -7,16 +7,16 @@ namespace stonewall {
 namespace {
 
 bool parse_piece_placement(std::string_view piece_placement, Position& position) {
-    char rank_digit{'8'};
+    int rank_index{7};
     int file_index{0};
     bool previous_was_digit{false};
     for (const char symbol : piece_placement) {
         const bool is_digit = symbol >= '1' && symbol <= '8';
         if (symbol == '/') {
-            if (file_index != 8 || rank_digit == '1') {
+            if (file_index != 8 || rank_index == 0) {
                 return false;
             }
-            --rank_digit;
+            --rank_index;
             file_index = 0;
         } else if (is_digit) {
             file_index += symbol - '0';
@@ -24,19 +24,17 @@ bool parse_piece_placement(std::string_view piece_placement, Position& position)
                 return false;
             }
         } else {
-            const auto piece_colour = symbol >= 'a' ? Colour::black : Colour::white;
-            const auto piece_type_index = Piece::fen_symbols(piece_colour).find(symbol);
-            const char coordinate[]{static_cast<char>('a' + file_index), rank_digit};
-            const auto square = Square::from_algebraic({coordinate, 2});
-            if (!square || piece_type_index == std::string_view::npos) {
+            const auto piece = Piece::from_fen_symbol(symbol);
+            const auto square = Square::from_file_rank(file_index, rank_index);
+            if (!piece || !square) {
                 return false;
             }
-            position.set_piece(*square, Piece{piece_colour, static_cast<PieceType>(piece_type_index)});
+            position.set_piece(*square, piece);
             ++file_index;
         }
         previous_was_digit = is_digit;
     }
-    return rank_digit == '1' && file_index == 8;
+    return rank_index == 0 && file_index == 8;
 }
 
 bool parse_castling_rights(std::string_view remaining, CastlingRights& castling_rights) {
