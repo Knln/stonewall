@@ -54,12 +54,12 @@ target_compile_definitions(stonewall PRIVATE STONEWALL_VERSION="${PROJECT_VERSIO
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test IN ITEMS square position fen)
+    foreach(test IN ITEMS square position fen attacks)
         add_executable(${test}_test tests/${test}_test.cpp)
         target_link_libraries(${test}_test PRIVATE stonewall_position)
         add_test(NAME ${test} COMMAND ${test}_test)
     endforeach()
     add_test(NAME board COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:stonewall> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/board.cmake)
-    set_tests_properties(square position fen board PROPERTIES TIMEOUT 30)
+    set_tests_properties(square position fen attacks board PROPERTIES TIMEOUT 30)
 endif()
