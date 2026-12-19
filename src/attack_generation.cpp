@@ -82,6 +82,34 @@ Bitboard Position::attacks_from(Square origin) const {
     return piece ? piece_attacks(*piece, origin.bit_index(), occupancy()) : 0;
 }
 
+bool Position::IsSquareAttacked(Square target, Colour attacker) const {
+  const auto& by_type = piece_bitboards(attacker);
+  const auto pieces = [&by_type](PieceType type) {
+    return by_type[static_cast<unsigned>(type)];
+  };
+  const unsigned index = target.bit_index();
+
+  // Looking back from the target reverses the direction of pawn attacks.
+  const Bitboard pawn_origins = attacker == Colour::white
+                                    ? black_pawn_attacks[index]
+                                    : white_pawn_attacks[index];
+  if ((pawn_origins & pieces(PieceType::pawn)) ||
+      (knight_attacks[index] & pieces(PieceType::knight)) ||
+      (king_attacks[index] & pieces(PieceType::king))) {
+    return true;
+  }
+
+  const Bitboard queens = pieces(PieceType::queen);
+  const Bitboard diagonal = pieces(PieceType::bishop) | queens;
+  const Bitboard orthogonal = pieces(PieceType::rook) | queens;
+  const Bitboard occupied = occupancy();
+  const auto sees_slider = [&](Bitboard sliders, std::span<const Offset> rays) {
+    return sliders && (sliding_attacks(index, occupied, rays) & sliders);
+  };
+  return sees_slider(diagonal, bishop_directions) ||
+         sees_slider(orthogonal, rook_directions);
+}
+
 Bitboard Position::attacks_by(Colour colour) const {
     const Bitboard occupied_squares = occupancy();
     const auto& by_piece_type = piece_bitboards(colour);

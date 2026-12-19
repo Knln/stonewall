@@ -23,7 +23,47 @@ static bool expect_attacks(const Position& position, std::string_view origin, Bi
     return true;
 }
 
+static bool AttackQueriesAgree(const Position& position, std::string_view name) {
+    for (const auto colour : {Colour::white, Colour::black}) {
+        const Bitboard attacks = position.attacks_by(colour);
+        for (int index = 0; index < 64; ++index) {
+            const auto target =
+                Square::from_file_rank(index % 8, index / 8).value();
+            const bool expected = (attacks & target.mask()) != 0;
+            if (position.IsSquareAttacked(target, colour) != expected) {
+                const auto side = colour == Colour::white ? "white" : "black";
+                std::cerr << name << ": wrong " << side << " attack on "
+                          << target.to_algebraic() << '\n';
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 int main() {
+    if (!AttackQueriesAgree(Position{}, "Starting position")) {
+        return 1;
+    }
+
+    const auto central_knight =
+        Position::decode_fen("7k/8/8/8/3N4/8/8/K7 w - - 0 1").value();
+    const auto knight_attacks =
+        squares({"b3", "b5", "c2", "c6", "e2", "e6", "f3", "f5"});
+    if (!expect_attacks(central_knight, "d4", knight_attacks) ||
+        !AttackQueriesAgree(central_knight, "Knight on d4")) {
+        return 1;
+    }
+
+    const auto central_king =
+        Position::decode_fen("7k/8/8/8/3K4/8/8/8 w - - 0 1").value();
+    const auto king_attacks =
+        squares({"c3", "c4", "c5", "d3", "d5", "e3", "e4", "e5"});
+    if (!expect_attacks(central_king, "d4", king_attacks) ||
+        !AttackQueriesAgree(central_king, "King on d4")) {
+        return 1;
+    }
+
     const auto edges = Position::decode_fen("n6k/5p1p/8/8/8/8/P1P5/K6N w - - 0 1").value();
     if (!expect_attacks(edges, "a1", squares({"a2", "b1", "b2"})) ||
         !expect_attacks(edges, "h8", squares({"g7", "g8", "h7"})) ||
@@ -33,7 +73,8 @@ int main() {
         !expect_attacks(edges, "h7", squares({"g6"})) ||
         !expect_attacks(edges, "c2", squares({"b3", "d3"})) ||
         !expect_attacks(edges, "f7", squares({"e6", "g6"})) ||
-        !expect_attacks(edges, "d4", 0)) {
+        !expect_attacks(edges, "d4", 0) ||
+        !AttackQueriesAgree(edges, "Board edges")) {
         return 1;
     }
 
@@ -48,19 +89,25 @@ int main() {
     const auto d4 = Square::from_algebraic("d4").value();
     const auto rook_attacks = squares({"d5", "d6", "d3", "d2", "c4", "b4", "e4", "f4"});
     const auto bishop_attacks = squares({"c5", "b6", "e5", "f6", "c3", "b2", "e3", "f2"});
-    if (!expect_attacks(blocked, "d4", rook_attacks)) {
+    if (!expect_attacks(blocked, "d4", rook_attacks) ||
+        !AttackQueriesAgree(blocked, "Blocked rook")) {
         return 1;
     }
     blocked.set_piece(d4, Piece{Colour::white, PieceType::bishop});
-    if (!expect_attacks(blocked, "d4", bishop_attacks)) {
+    if (!expect_attacks(blocked, "d4", bishop_attacks) ||
+        !AttackQueriesAgree(blocked, "Blocked bishop")) {
         return 1;
     }
     blocked.set_piece(d4, Piece{Colour::white, PieceType::queen});
-    if (!expect_attacks(blocked, "d4", rook_attacks | bishop_attacks)) {
+    if (!expect_attacks(blocked, "d4", rook_attacks | bishop_attacks) ||
+        !AttackQueriesAgree(blocked, "Blocked queen")) {
         return 1;
     }
 
     const auto pinned = Position::decode_fen("k3r3/8/8/8/8/8/4N3/4K3 w - - 0 1").value();
+    if (!AttackQueriesAgree(pinned, "Pinned knight")) {
+        return 1;
+    }
     const auto black_rook = squares({"a8", "b8", "c8", "d8", "f8", "g8", "h8",
                                      "e7", "e6", "e5", "e4", "e3", "e2"});
     const auto black_king = squares({"a7", "b7", "b8"});

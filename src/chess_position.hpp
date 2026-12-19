@@ -66,6 +66,7 @@ struct Position {
     // A king can't move onto a defended square, even if the defender is pinned.
     [[nodiscard]] Bitboard attacks_from(Square origin) const;
     [[nodiscard]] Bitboard attacks_by(Colour colour) const;
+    [[nodiscard]] bool IsSquareAttacked(Square target, Colour attacker) const;
 
     [[nodiscard]] constexpr std::optional<Piece> piece_on(Square square) const {
         const Bitboard square_mask{square.mask()};
