@@ -54,6 +54,10 @@ struct Position {
         return occupancy(Colour::white) | occupancy(Colour::black);
     }
 
+    // Attacks include defended pieces and ignore pins.
+    [[nodiscard]] Bitboard attacks_from(Square origin) const;
+    [[nodiscard]] Bitboard attacks_by(Colour colour) const;
+
     [[nodiscard]] constexpr std::optional<Piece> piece_on(Square square) const {
         const Bitboard square_mask{Bitboard{1} << square.bit_index()};
         if (!(occupancy() & square_mask)) {
