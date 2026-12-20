@@ -44,7 +44,11 @@ if(STONEWALL_ENABLE_ASAN OR STONEWALL_ENABLE_UBSAN)
     target_compile_options(stonewall_options INTERFACE -fno-omit-frame-pointer)
 endif()
 
-add_library(stonewall_position STATIC src/attack_generation.cpp src/fen_decoder.cpp)
+add_library(stonewall_position STATIC
+    src/attack_generation.cpp
+    src/chess_move.cc
+    src/fen_decoder.cpp
+    src/move_generation.cc)
 target_link_libraries(stonewall_position PUBLIC stonewall_options)
 target_include_directories(stonewall_position PUBLIC src)
 
@@ -54,12 +58,20 @@ target_compile_definitions(stonewall PRIVATE STONEWALL_VERSION="${PROJECT_VERSIO
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test IN ITEMS square position fen attacks)
-        add_executable(${test}_test tests/${test}_test.cpp)
-        target_link_libraries(${test}_test PRIVATE stonewall_position)
-        add_test(NAME ${test} COMMAND ${test}_test)
-    endforeach()
+    function(add_stonewall_test name extension)
+        add_executable(${name}_test tests/${name}_test.${extension})
+        target_link_libraries(${name}_test PRIVATE stonewall_position)
+        add_test(NAME ${name} COMMAND ${name}_test)
+        set_tests_properties(${name} PROPERTIES TIMEOUT 30)
+    endfunction()
+
+    add_stonewall_test(square cpp)
+    add_stonewall_test(position cpp)
+    add_stonewall_test(fen cpp)
+    add_stonewall_test(attacks cpp)
+    add_stonewall_test(move cc)
+    add_stonewall_test(move_generation cc)
     add_test(NAME board COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:stonewall> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/board.cmake)
-    set_tests_properties(square position fen attacks board PROPERTIES TIMEOUT 30)
+    set_tests_properties(board PROPERTIES TIMEOUT 30)
 endif()

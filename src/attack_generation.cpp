@@ -1,7 +1,6 @@
 #include "chess_position.hpp"
 
 #include <array>
-#include <bit>
 #include <initializer_list>
 #include <span>
 
@@ -13,6 +12,8 @@ struct Offset {
   int rank;
 };
 
+// Nothing can block a pawn, knight or king attack, so we can build these
+// tables at compile time. For sliders we need to know what's in the way.
 consteval std::array<Bitboard, 64> MakeAttackTable(
     std::initializer_list<Offset> offsets) {
   std::array<Bitboard, 64> attacks{};
@@ -47,6 +48,7 @@ Bitboard SlidingAttacks(unsigned origin, Bitboard occupancy,
     int file = static_cast<int>(origin % 8) + file_step;
     int rank = static_cast<int>(origin / 8) + rank_step;
     while (const auto target = Square::from_file_rank(file, rank)) {
+      // Include the first blocker. If it's ours, we defend that square.
       attacks |= target->mask();
       if (occupancy & target->mask()) {
         break;
@@ -78,12 +80,6 @@ Bitboard PieceAttacks(Piece piece, unsigned origin, Bitboard occupancy) {
   return 0;
 }
 
-unsigned PopFirstSquare(Bitboard& squares) {
-  const auto index = static_cast<unsigned>(std::countr_zero(squares));
-  squares &= squares - 1;
-  return index;
-}
-
 }  // namespace
 
 Bitboard Position::attacks_from(Square origin) const {
@@ -92,6 +88,8 @@ Bitboard Position::attacks_from(Square origin) const {
 }
 
 bool Position::IsSquareAttacked(Square target, Colour attacker) const {
+  // If we only care about the king's square, we can look back from it
+  // instead of building the attack map for every enemy piece.
   const auto& by_type = piece_bitboards(attacker);
   const auto pieces = [&by_type](PieceType type) {
     return by_type[static_cast<unsigned>(type)];
@@ -128,7 +126,8 @@ Bitboard Position::attacks_by(Colour colour) const {
     const Piece piece{colour, static_cast<PieceType>(index)};
     Bitboard origins = by_piece_type[index];
     while (origins) {
-      attacks |= PieceAttacks(piece, PopFirstSquare(origins), occupied_squares);
+      const Square origin = PopFirstSquare(origins);
+      attacks |= PieceAttacks(piece, origin.bit_index(), occupied_squares);
     }
   }
   return attacks;
