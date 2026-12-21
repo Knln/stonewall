@@ -49,6 +49,17 @@ class Move {
   // The generator already knows the move type. Skip the UCI round trip.
   friend void GeneratePseudoLegalMoves(const Position&, std::vector<Move>&);
 
+  static void AppendCandidates(Square from, Square to, MoveType type,
+                               std::vector<Move>& moves) {
+    if (type != MoveType::kPromotion) {
+      moves.push_back(Move(from, to, type));
+      return;
+    }
+    for (unsigned index = 0; index < kPromotionSymbols.size(); ++index) {
+      moves.push_back(Move(from, to, type, index));
+    }
+  }
+
   // We only need six bits per square. That leaves four bits for the
   // promotion piece and move type whilst keeping each move to two bytes.
   static constexpr int kToShift = 6;
@@ -68,8 +79,7 @@ class Move {
             (static_cast<unsigned>(type) << kTypeShift))) {}
 
   static constexpr Square DecodeSquare(int bits) {
-    const int index = bits & 63;
-    return *Square::from_file_rank(index % 8, index / 8);
+    return *Square::from_bit_index(bits & 63);
   }
 
   constexpr unsigned PromotionIndex() const {

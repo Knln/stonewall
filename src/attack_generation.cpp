@@ -90,25 +90,21 @@ Bitboard Position::attacks_from(Square origin) const {
 bool Position::IsSquareAttacked(Square target, Colour attacker) const {
   // If we only care about the king's square, we can look back from it
   // instead of building the attack map for every enemy piece.
-  const auto& by_type = piece_bitboards(attacker);
-  const auto pieces = [&by_type](PieceType type) {
-    return by_type[static_cast<unsigned>(type)];
-  };
   const unsigned index = target.bit_index();
 
   // Looking back from the target reverses the direction of pawn attacks.
   const Bitboard pawn_origins = attacker == Colour::white
                                    ? kBlackPawnAttacks[index]
                                    : kWhitePawnAttacks[index];
-  if ((pawn_origins & pieces(PieceType::pawn)) ||
-      (kKnightAttacks[index] & pieces(PieceType::knight)) ||
-      (kKingAttacks[index] & pieces(PieceType::king))) {
+  if ((pawn_origins & pieces(attacker, PieceType::pawn)) ||
+      (kKnightAttacks[index] & pieces(attacker, PieceType::knight)) ||
+      (kKingAttacks[index] & pieces(attacker, PieceType::king))) {
     return true;
   }
 
-  const Bitboard queens = pieces(PieceType::queen);
-  const Bitboard diagonal = pieces(PieceType::bishop) | queens;
-  const Bitboard orthogonal = pieces(PieceType::rook) | queens;
+  const Bitboard queens = pieces(attacker, PieceType::queen);
+  const Bitboard diagonal = pieces(attacker, PieceType::bishop) | queens;
+  const Bitboard orthogonal = pieces(attacker, PieceType::rook) | queens;
   const Bitboard occupied = occupancy();
   const auto sees_slider = [index, occupied](
       Bitboard sliders, std::span<const Offset> rays) {

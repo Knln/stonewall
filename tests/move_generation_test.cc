@@ -23,7 +23,8 @@ bool ExpectMoves(const Position& position, std::string_view origin,
   std::vector<std::string_view> missing(expected);
   for (const Move move : moves) {
     const auto uci = move.ToUci();
-    if (Move::FromUci(uci, position) != move) {
+    if (!stonewall::IsPseudoLegal(position, move) ||
+        Move::FromUci(uci, position) != move) {
       std::cerr << "Invalid generated move " << uci << '\n';
       return false;
     }

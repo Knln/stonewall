@@ -112,8 +112,9 @@ std::optional<Position> Position::decode_fen(std::string_view fen) {
   // FEN records the target even if we have no pawn that can take.
   if (en_passant_target != "-") {
     position.en_passant_square = Square::from_algebraic(en_passant_target);
+    const int target_rank = EnPassantTargetRank(position.side_to_move);
     if (!position.en_passant_square ||
-        en_passant_target[1] != (active_colour == "w" ? '6' : '3')) {
+        position.en_passant_square->rank() != target_rank) {
       return std::nullopt;
     }
   }

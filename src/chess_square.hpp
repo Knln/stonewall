@@ -15,6 +15,14 @@ using Bitboard = std::uint64_t;
 
 class Square {
  public:
+  [[nodiscard]] static constexpr std::optional<Square> from_bit_index(
+      int index) noexcept {
+    if (index < 0 || index >= 64) {
+      return std::nullopt;
+    }
+    return Square{index};
+  }
+
   [[nodiscard]] static constexpr std::optional<Square> from_file_rank(
       int file_index, int rank_index) noexcept {
     if (file_index < 0 || file_index >= 8 ||
@@ -24,12 +32,20 @@ class Square {
     return Square{8 * rank_index + file_index};
   }
 
+  [[nodiscard]] static constexpr std::optional<Square> from_coordinates(
+      char file, int rank) noexcept {
+    if (rank < 1 || rank > 8) {
+      return std::nullopt;
+    }
+    return from_file_rank(file - 'a', rank - 1);
+  }
+
   [[nodiscard]] static constexpr std::optional<Square> from_algebraic(
       std::string_view coordinate) noexcept {
     if (coordinate.size() != 2) {
       return std::nullopt;
     }
-    return from_file_rank(coordinate[0] - 'a', coordinate[1] - '1');
+    return from_coordinates(coordinate[0], coordinate[1] - '0');
   }
 
   [[nodiscard]] constexpr unsigned bit_index() const noexcept {
@@ -40,9 +56,19 @@ class Square {
     return Bitboard{1} << bit_index_;
   }
 
+
+
+  // Use the board labels for chess rules. For example, e2 is file 'e', rank 2.
+  [[nodiscard]] constexpr char file() const noexcept {
+    return static_cast<char>('a' + bit_index_ % 8);
+  }
+
+  [[nodiscard]] constexpr int rank() const noexcept {
+    return 1 + bit_index_ / 8;
+  }
+
   [[nodiscard]] std::string to_algebraic() const {
-    return {static_cast<char>('a' + bit_index_ % 8),
-            static_cast<char>('1' + bit_index_ / 8)};
+    return {file(), static_cast<char>('0' + rank())};
   }
 
   constexpr bool operator==(const Square&) const = default;
@@ -60,7 +86,7 @@ inline Square PopFirstSquare(Bitboard& squares) {
   // Subtracting one flips the lowest set bit and all the bits below it.
   // AND it with the original and we only lose the square we just visited.
   squares &= squares - 1;
-  return *Square::from_file_rank(index % 8, index / 8);
+  return *Square::from_bit_index(index);
 }
 
 }  // namespace stonewall

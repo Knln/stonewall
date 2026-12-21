@@ -3,6 +3,7 @@
 #include "chess_square.hpp"
 
 #include <array>
+#include <bit>
 #include <optional>
 #include <string_view>
 
@@ -11,6 +12,23 @@ namespace stonewall {
 enum class Colour { white, black };
 enum class PieceType { pawn, knight, bishop, rook, queen, king };
 using PieceBitboards = std::array<Bitboard, 6>;
+
+constexpr Colour Opposite(Colour colour) {
+  return colour == Colour::white ? Colour::black : Colour::white;
+}
+
+constexpr Square HomeSquare(Colour colour, char file) {
+  const int home_rank = colour == Colour::white ? 1 : 8;
+  return Square::from_coordinates(file, home_rank).value();
+}
+
+constexpr int PromotionRank(Colour colour) {
+  return colour == Colour::white ? 8 : 1;
+}
+
+constexpr int EnPassantTargetRank(Colour side_to_move) {
+  return side_to_move == Colour::white ? 6 : 3;
+}
 
 struct Piece {
   Colour colour;
@@ -41,6 +59,25 @@ struct CastlingRights {
   bool white_queenside{true};
   bool black_kingside{true};
   bool black_queenside{true};
+
+  constexpr bool operator==(const CastlingRights&) const = default;
+
+  // A rook loses its castling right whether it moves or gets taken at home.
+  void Revoke(Piece piece, Square square) {
+    const bool is_white = piece.colour == Colour::white;
+    bool& kingside = is_white ? white_kingside : black_kingside;
+    bool& queenside = is_white ? white_queenside : black_queenside;
+    if (piece.type == PieceType::king) {
+      kingside = false;
+      queenside = false;
+    } else if (piece.type == PieceType::rook) {
+      if (square == HomeSquare(piece.colour, 'h')) {
+        kingside = false;
+      } else if (square == HomeSquare(piece.colour, 'a')) {
+        queenside = false;
+      }
+    }
+  }
 };
 
 // A position tells us what's on the board now. To know if we've been here
@@ -52,6 +89,16 @@ struct Position {
   unsigned halfmove_clock{0};
   unsigned fullmove_number{1};
 
+  constexpr bool operator==(const Position&) const = default;
+
+  [[nodiscard]] std::optional<Square> king_square(Colour colour) const {
+    Bitboard kings = pieces(colour, PieceType::king);
+    if (!std::has_single_bit(kings)) {
+      return std::nullopt;
+    }
+    return PopFirstSquare(kings);
+  }
+
   // We can load a board with just a rook to test its attacks. A valid FEN
   // string doesn't tell us whether we could reach that position in a game.
   [[nodiscard]] static std::optional<Position> decode_fen(std::string_view fen);
@@ -59,6 +106,10 @@ struct Position {
   [[nodiscard]] constexpr const PieceBitboards& piece_bitboards(
       Colour colour) const {
     return bitboards_by_colour_[static_cast<unsigned>(colour)].piece_bitboards;
+  }
+
+  [[nodiscard]] constexpr Bitboard pieces(Colour colour, PieceType type) const {
+    return piece_bitboards(colour)[static_cast<unsigned>(type)];
   }
 
   [[nodiscard]] constexpr Bitboard occupancy(Colour colour) const {
@@ -77,14 +128,12 @@ struct Position {
     }
     const bool is_white = side_to_move == Colour::white;
     const Square target = *en_passant_square;
-    if (target.bit_index() / 8 != (is_white ? 5u : 2u) ||
+    if (target.rank() != EnPassantTargetRank(side_to_move) ||
         (target.mask() & occupancy())) {
       return 0;
     }
-    const auto& enemy_pieces =
-        piece_bitboards(is_white ? Colour::black : Colour::white);
-    const Bitboard enemy_pawns =
-        enemy_pieces[static_cast<unsigned>(PieceType::pawn)];
+    const Colour opponent = Opposite(side_to_move);
+    const Bitboard enemy_pawns = pieces(opponent, PieceType::pawn);
     const Bitboard captured_pawn_mask =
         is_white ? target.mask() >> 8 : target.mask() << 8;
     return (enemy_pawns & captured_pawn_mask) ? target.mask() : 0;
@@ -139,6 +188,8 @@ struct Position {
   struct ColourBitboards {
     PieceBitboards piece_bitboards;
     Bitboard occupancy{};
+
+    constexpr bool operator==(const ColourBitboards&) const = default;
 
     constexpr explicit ColourBitboards(PieceBitboards by_piece_type)
         : piece_bitboards{by_piece_type} {

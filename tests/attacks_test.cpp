@@ -38,7 +38,7 @@ static bool AttackQueriesAgree(const Position& position,
   for (const auto colour : {Colour::white, Colour::black}) {
     const Bitboard attacks = position.attacks_by(colour);
     for (int index = 0; index < 64; ++index) {
-      const auto target = Square::from_file_rank(index % 8, index / 8).value();
+      const auto target = Square::from_bit_index(index).value();
       const bool expected = (attacks & target.mask()) != 0;
       if (position.IsSquareAttacked(target, colour) != expected) {
         const auto side = colour == Colour::white ? "white" : "black";

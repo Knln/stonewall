@@ -26,8 +26,9 @@ std::optional<Move> Move::FromUci(
   }
 
   const bool is_white = piece->colour == Colour::white;
-  if (piece->type == PieceType::pawn && uci[3] == (is_white ? '8' : '1')) {
-    if (uci.size() != 5 || uci[1] != (is_white ? '7' : '2')) {
+  if (piece->type == PieceType::pawn &&
+      to->rank() == PromotionRank(piece->colour)) {
+    if (uci.size() != 5 || from->rank() != (is_white ? 7 : 2)) {
       return std::nullopt;
     }
 
@@ -39,7 +40,7 @@ std::optional<Move> Move::FromUci(
     // Pawn attacks only cover the diagonals. A quiet promotion goes straight.
     const bool valid_destination =
         target ? (position.attacks_from(*from) & to->mask()) != 0
-               : uci[0] == uci[2];
+               : from->file() == to->file();
     if (!valid_destination) {
       return std::nullopt;
     }
@@ -58,7 +59,7 @@ std::optional<Move> Move::FromUci(
     return Move(*from, *to, MoveType::kCastling);
   }
 
-  if (piece->type == PieceType::pawn && !target && uci[0] != uci[2]) {
+  if (piece->type == PieceType::pawn && !target && from->file() != to->file()) {
     if (!(position.EnPassantTarget() & to->mask() &
           position.attacks_from(*from))) {
       return std::nullopt;

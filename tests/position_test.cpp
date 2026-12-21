@@ -60,8 +60,7 @@ int main() {
   if (copy.piece_on(a2) || !start.piece_on(a2) ||
       start.side_to_move != Colour::white ||
       copy.occupancy() != (start.occupancy() & ~mask) ||
-      (copy.piece_bitboards(Colour::white)[
-           static_cast<unsigned>(PieceType::pawn)] & mask)) {
+      (copy.pieces(Colour::white, PieceType::pawn) & mask)) {
     std::cerr << "Position copy did not isolate changes\n";
     return 1;
   }

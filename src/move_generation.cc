@@ -1,7 +1,5 @@
 #include "move_generation.h"
 
-#include <iterator>
-
 namespace stonewall {
 namespace {
 
@@ -12,7 +10,8 @@ Bitboard PawnPushes(Square from, bool is_white, Bitboard occupied) {
   }
 
   // A pawn can only skip a square if it could have stopped there.
-  if (from.bit_index() / 8 != (is_white ? 1u : 6u)) {
+  const int starting_rank = is_white ? 2 : 7;
+  if (from.rank() != starting_rank) {
     return single_push;
   }
   const Bitboard double_push = is_white ? single_push << 8 : single_push >> 8;
@@ -20,7 +19,8 @@ Bitboard PawnPushes(Square from, bool is_white, Bitboard occupied) {
 }
 
 Bitboard CastlingTargets(const Position& position) {
-  const bool is_white = position.side_to_move == Colour::white;
+  const Colour side_to_move = position.side_to_move;
+  const bool is_white = side_to_move == Colour::white;
   const auto& rights = position.castling_rights;
   const bool has_kingside_right =
       is_white ? rights.white_kingside : rights.black_kingside;
@@ -30,11 +30,10 @@ Bitboard CastlingTargets(const Position& position) {
     return 0;
   }
 
-  const auto& pieces = position.piece_bitboards(position.side_to_move);
-  const Bitboard king = pieces[static_cast<unsigned>(PieceType::king)];
-  const Bitboard rooks = pieces[static_cast<unsigned>(PieceType::rook)];
-  const auto back_rank = [is_white](char file) {
-    return Square::from_file_rank(file - 'a', is_white ? 0 : 7)->mask();
+  const Bitboard king = position.pieces(side_to_move, PieceType::king);
+  const Bitboard rooks = position.pieces(side_to_move, PieceType::rook);
+  const auto back_rank = [side_to_move](char file) {
+    return HomeSquare(side_to_move, file).mask();
   };
   if (!(king & back_rank('e'))) {
     return 0;
@@ -55,59 +54,84 @@ Bitboard CastlingTargets(const Position& position) {
   return targets;
 }
 
+// These masks are the same for every piece on this turn. Keep them here
+// so checking one move and listing all moves use the same rules.
+class MoveTargets {
+ public:
+  explicit MoveTargets(const Position& position) : position_(position) {}
+
+  Bitboard From(Square from) const {
+    const Bitboard attacks = position_.attacks_from(from);
+    if (!(pawns_ & from.mask())) {
+      return attacks & destinations_;
+    }
+    const Bitboard captures = attacks & (capturable_pieces_ | en_passant_);
+    const Bitboard pushes =
+        PawnPushes(from, side_ == Colour::white, position_.occupancy());
+    return captures | pushes;
+  }
+
+  MoveType Type(Square from, Square to) const {
+    if (!(pawns_ & from.mask())) {
+      return MoveType::kNormal;
+    }
+    if (to.rank() == PromotionRank(side_)) {
+      return MoveType::kPromotion;
+    }
+    return (to.mask() & en_passant_) ? MoveType::kEnPassant
+                                     : MoveType::kNormal;
+  }
+
+ private:
+  const Position& position_;
+  const Colour side_ = position_.side_to_move;
+  const Colour opponent_ = Opposite(side_);
+  const Bitboard pawns_ = position_.pieces(side_, PieceType::pawn);
+  const Bitboard enemy_king_ = position_.pieces(opponent_, PieceType::king);
+  const Bitboard destinations_ = ~(position_.occupancy(side_) | enemy_king_);
+  const Bitboard capturable_pieces_ =
+      position_.occupancy(opponent_) & ~enemy_king_;
+  const Bitboard en_passant_ = position_.EnPassantTarget();
+};
+
 }  // namespace
+
+bool IsPseudoLegal(const Position& position, Move move) {
+  const auto piece = position.piece_on(move.from());
+  if (!piece || piece->colour != position.side_to_move) {
+    return false;
+  }
+  if (move.type() == MoveType::kCastling) {
+    return piece->type == PieceType::king &&
+           move.from() == HomeSquare(piece->colour, 'e') &&
+           (CastlingTargets(position) & move.to().mask());
+  }
+
+  const MoveTargets targets(position);
+  return (targets.From(move.from()) & move.to().mask()) &&
+         move.type() == targets.Type(move.from(), move.to());
+}
 
 void GeneratePseudoLegalMoves(const Position& position,
                               std::vector<Move>& moves) {
   moves.clear();
   const Colour side_to_move = position.side_to_move;
-  const bool is_white = side_to_move == Colour::white;
-  const Colour opponent = is_white ? Colour::black : Colour::white;
-  const auto& enemy_pieces = position.piece_bitboards(opponent);
-  const Bitboard enemy_king =
-      enemy_pieces[static_cast<unsigned>(PieceType::king)];
-  const Bitboard pawns =
-      position.piece_bitboards(side_to_move)[
-          static_cast<unsigned>(PieceType::pawn)];
-  const Bitboard en_passant_target = position.EnPassantTarget();
-  const Bitboard capturable_pieces =
-      position.occupancy(opponent) & ~enemy_king;
-  const Bitboard destinations =
-      ~(position.occupancy(side_to_move) | enemy_king);
-
+  const MoveTargets targets(position);
   Bitboard origins = position.occupancy(side_to_move);
   while (origins) {
     const Square from = PopFirstSquare(origins);
-    const Bitboard attacks = position.attacks_from(from);
-    const bool is_pawn = (from.mask() & pawns) != 0;
-    Bitboard targets = attacks & destinations;
-    if (is_pawn) {
-      targets = (attacks & (capturable_pieces | en_passant_target)) |
-                PawnPushes(from, is_white, position.occupancy());
-    }
-
-    while (targets) {
-      const Square to = PopFirstSquare(targets);
-      if (is_pawn && to.bit_index() / 8 == (is_white ? 7u : 0u)) {
-        for (unsigned promotion_index = 0;
-             promotion_index < std::size(Move::kPromotionPieces);
-             ++promotion_index) {
-          moves.push_back(
-              Move(from, to, MoveType::kPromotion, promotion_index));
-        }
-      } else if (is_pawn && (to.mask() & en_passant_target)) {
-        moves.push_back(Move(from, to, MoveType::kEnPassant));
-      } else {
-        moves.push_back(Move(from, to, MoveType::kNormal));
-      }
+    Bitboard destinations = targets.From(from);
+    while (destinations) {
+      const Square to = PopFirstSquare(destinations);
+      Move::AppendCandidates(from, to, targets.Type(from, to), moves);
     }
   }
 
   Bitboard castling_targets = CastlingTargets(position);
   while (castling_targets) {
-    const Square king = *Square::from_file_rank(4, is_white ? 0 : 7);
-    moves.push_back(
-        Move(king, PopFirstSquare(castling_targets), MoveType::kCastling));
+    const Square king = HomeSquare(side_to_move, 'e');
+    Move::AppendCandidates(king, PopFirstSquare(castling_targets),
+                           MoveType::kCastling, moves);
   }
 }
 
