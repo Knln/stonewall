@@ -1,0 +1,23 @@
+{
+  "name": "stonewall-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "engine": "cmake -S .. -B ../build/board -DCMAKE_BUILD_TYPE=Release && cmake --build ../build/board --target stonewall_analysis",
+    "dev": "npm run engine && vite",
+    "test": "npm run engine && node --test analysis.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.562.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0"
+  }
+}

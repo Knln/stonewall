@@ -4,3 +4,6 @@
 .DS_Store
 /CMakeUserPresets.json
 .muxel/
+
+/web/node_modules/
+/web/dist/

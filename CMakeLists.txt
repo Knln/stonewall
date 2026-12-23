@@ -79,3 +79,8 @@ if(BUILD_TESTING)
         -DPROGRAM=$<TARGET_FILE:stonewall> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/board.cmake)
     set_tests_properties(board PROPERTIES TIMEOUT 30)
 endif()
+
+add_executable(stonewall_analysis EXCLUDE_FROM_ALL
+    src/board_analysis.cc
+    src/search.cc)
+target_link_libraries(stonewall_analysis PRIVATE stonewall_position)
