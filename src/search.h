@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "chess_move.h"
+#include "chess_position.hpp"
 
 namespace stonewall {
 

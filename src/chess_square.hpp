@@ -1,4 +1,5 @@
-#pragma once
+#ifndef STONEWALL_SRC_CHESS_SQUARE_HPP_
+#define STONEWALL_SRC_CHESS_SQUARE_HPP_
 
 #include <bit>
 #include <cassert>
@@ -15,7 +16,7 @@ using Bitboard = std::uint64_t;
 
 class Square {
  public:
-  [[nodiscard]] static constexpr std::optional<Square> from_bit_index(
+  [[nodiscard]] static constexpr std::optional<Square> FromBitIndex(
       int index) noexcept {
     if (index < 0 || index >= 64) {
       return std::nullopt;
@@ -23,29 +24,29 @@ class Square {
     return Square{index};
   }
 
-  [[nodiscard]] static constexpr std::optional<Square> from_file_rank(
+  [[nodiscard]] static constexpr std::optional<Square> FromFileRank(
       int file_index, int rank_index) noexcept {
-    if (file_index < 0 || file_index >= 8 ||
-        rank_index < 0 || rank_index >= 8) {
+    if (file_index < 0 || file_index >= 8 || rank_index < 0 ||
+        rank_index >= 8) {
       return std::nullopt;
     }
     return Square{8 * rank_index + file_index};
   }
 
-  [[nodiscard]] static constexpr std::optional<Square> from_coordinates(
+  [[nodiscard]] static constexpr std::optional<Square> FromCoordinates(
       char file, int rank) noexcept {
     if (rank < 1 || rank > 8) {
       return std::nullopt;
     }
-    return from_file_rank(file - 'a', rank - 1);
+    return FromFileRank(file - 'a', rank - 1);
   }
 
-  [[nodiscard]] static constexpr std::optional<Square> from_algebraic(
+  [[nodiscard]] static constexpr std::optional<Square> FromAlgebraic(
       std::string_view coordinate) noexcept {
     if (coordinate.size() != 2) {
       return std::nullopt;
     }
-    return from_coordinates(coordinate[0], coordinate[1] - '0');
+    return FromCoordinates(coordinate[0], coordinate[1] - '0');
   }
 
   [[nodiscard]] constexpr unsigned bit_index() const noexcept {
@@ -56,8 +57,6 @@ class Square {
     return Bitboard{1} << bit_index_;
   }
 
-
-
   // Use the board labels for chess rules. For example, e2 is file 'e', rank 2.
   [[nodiscard]] constexpr char file() const noexcept {
     return static_cast<char>('a' + bit_index_ % 8);
@@ -67,7 +66,7 @@ class Square {
     return 1 + bit_index_ / 8;
   }
 
-  [[nodiscard]] std::string to_algebraic() const {
+  [[nodiscard]] std::string ToAlgebraic() const {
     return {file(), static_cast<char>('0' + rank())};
   }
 
@@ -82,11 +81,13 @@ class Square {
 
 inline Square PopFirstSquare(Bitboard& squares) {
   assert(squares != 0);
-  const auto index = std::countr_zero(squares);
+  const int bit_index = std::countr_zero(squares);
   // Subtracting one flips the lowest set bit and all the bits below it.
   // AND it with the original and we only lose the square we just visited.
   squares &= squares - 1;
-  return *Square::from_bit_index(index);
+  return *Square::FromBitIndex(bit_index);
 }
 
 }  // namespace stonewall
+
+#endif  // STONEWALL_SRC_CHESS_SQUARE_HPP_

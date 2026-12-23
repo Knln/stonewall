@@ -15,7 +15,7 @@ const names: Record<string, string> = {
   r: 'rook', p: 'pawn', n: 'knight', k: 'king', q: 'queen', b: 'bishop',
 }
 
-export function notation(position: Position, move: string) {
+export function moveNotation(position: Position, move: string) {
   const from = move.slice(0, 2)
   const to = move.slice(2, 4)
   const piece = position.board[squares.indexOf(from)].toUpperCase()
@@ -23,12 +23,21 @@ export function notation(position: Position, move: string) {
     return to[0] === 'g' ? 'O-O' : 'O-O-O'
   }
   const capture = position.board[squares.indexOf(to)] !== '.' || (piece === 'P' && from[0] !== to[0])
-  const others = position.moves.filter(m => m.slice(2, 4) === to && !m.startsWith(from) &&
-    position.board[squares.indexOf(m.slice(0, 2))].toUpperCase() === piece)
   let prefix = piece === 'P' ? (capture ? from[0] : '') : piece
-  if (others.length && piece !== 'P') {
-    prefix += !others.some(m => m[0] === from[0]) ? from[0]
-      : !others.some(m => m[1] === from[1]) ? from[1] : from
+  if (piece !== 'P') {
+    // If two knights can reach d2, use the file first, then the rank.
+    const alternatives = position.moves.filter(candidate => {
+      const origin = candidate.slice(0, 2)
+      return origin !== from && candidate.slice(2, 4) === to &&
+        position.board[squares.indexOf(origin)].toUpperCase() === piece
+    })
+    if (alternatives.length) {
+      const sameFile = alternatives.some(candidate => candidate[0] === from[0])
+      const sameRank = alternatives.some(candidate => candidate[1] === from[1])
+      if (!sameFile) prefix += from[0]
+      else if (!sameRank) prefix += from[1]
+      else prefix += from
+    }
   }
   return prefix + (capture ? 'x' : '') + to + (move[4] ? '=' + move[4].toUpperCase() : '')
 }
@@ -45,20 +54,21 @@ type Props = {
 export function Board({ position, flipped, last, hint, disabled, play }: Props) {
   const [selected, select] = useState('')
   const [arrows, setArrows] = useState<string[]>([])
-  const [promotion, promote] = useState<string[]>([])
-  const [press, setPress] = useState('')
+  const [promotionChoices, setPromotionChoices] = useState<string[]>([])
+  const [pressedSquare, setPressedSquare] = useState('')
+  // The engine starts at a1. Flip the file bits for Black or the rank bits for White.
   const order = squares.map((_, i) => squares[i ^ (flipped ? 7 : 56)])
-  const legal = (from: string) => position.moves.some(m => m.startsWith(from))
+  const canMoveFrom = (from: string) => position.moves.some(move => move.startsWith(from))
 
   function choose(from: string, to: string) {
     setArrows([])
     if (disabled) return
-    const options = position.moves.filter(m => m.startsWith(from + to))
-    if (from && options.length) {
-      if (options.length > 1) promote(options)
-      else play(options[0])
+    const matchingMoves = position.moves.filter(m => m.startsWith(from + to))
+    if (from && matchingMoves.length) {
+      if (matchingMoves.length > 1) setPromotionChoices(matchingMoves)
+      else play(matchingMoves[0])
       select('')
-    } else select(legal(to) && to !== selected ? to : '')
+    } else select(canMoveFrom(to) && to !== selected ? to : '')
   }
 
   function arrow(move: string, colour: string) {
@@ -86,18 +96,18 @@ export function Board({ position, flipped, last, hint, disabled, play }: Props) 
       return <button key={square} aria-label={square + ' ' + label}
         className={`tile ${(i + Math.floor(i / 8)) % 2 ? 'green' : ''} ${active ? 'active' : ''}`}
         onPointerDown={e => {
-          setPress(square)
+          setPressedSquare(square)
           if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
         }}
-        onPointerCancel={() => setPress('')}
+        onPointerCancel={() => setPressedSquare('')}
         onPointerUp={e => {
-          setPress('')
-          if (!press) return
+          setPressedSquare('')
+          if (!pressedSquare) return
           if (e.button === 2) {
-            const mark = press + square
-            setArrows(press === square ? [] : arrows.includes(mark)
+            const mark = pressedSquare + square
+            setArrows(pressedSquare === square ? [] : arrows.includes(mark)
               ? arrows.filter(a => a !== mark) : [...arrows, mark])
-          } else if (e.button === 0) choose(press === square ? selected : press, square)
+          } else if (e.button === 0) choose(pressedSquare === square ? selected : pressedSquare, square)
         }}
         onClick={e => { if (e.detail === 0) choose(selected, square) }}>
         {i % 8 === 0 && <small>{square[1]}</small>}
@@ -110,8 +120,8 @@ export function Board({ position, flipped, last, hint, disabled, play }: Props) 
       {hint && !selected && position.best && arrow(position.best, '#1679f5')}
       {arrows.map(m => arrow(m, '#ef8c19'))}
     </svg>
-    {promotion.length > 0 && <div className="promotion" onClick={() => promote([])}>
-      {promotion.map(m => <button key={m} aria-label={'Promote to ' + names[m[4]]} onClick={() => play(m)}>
+    {promotionChoices.length > 0 && <div className="promotion" onClick={() => setPromotionChoices([])}>
+      {promotionChoices.map(m => <button key={m} aria-label={'Promote to ' + names[m[4]]} onClick={() => play(m)}>
         <Piece symbol={m[3] === '8' ? m[4].toUpperCase() : m[4]} />
       </button>)}
     </div>}

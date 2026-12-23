@@ -2,14 +2,15 @@
 
 namespace stonewall {
 
-std::optional<Move> Move::FromUci(
-    std::string_view uci, const Position& position) {
+std::optional<Move> Move::FromUci(std::string_view uci,
+                                  const Position& position) {
+  // Only promotions have a fifth character, as in a7a8n.
   if (uci.size() != 4 && uci.size() != 5) {
     return std::nullopt;
   }
 
-  const auto from = Square::from_algebraic(uci.substr(0, 2));
-  const auto to = Square::from_algebraic(uci.substr(2, 2));
+  const auto from = Square::FromAlgebraic(uci.substr(0, 2));
+  const auto to = Square::FromAlgebraic(uci.substr(2, 2));
   if (!from || !to || from == to) {
     return std::nullopt;
   }
@@ -21,12 +22,12 @@ std::optional<Move> Move::FromUci(
 
   const auto target = position.piece_on(*to);
   if (target &&
-      (target->colour == piece->colour || target->type == PieceType::king)) {
+      (target->colour == piece->colour || target->type == PieceType::kKing)) {
     return std::nullopt;
   }
 
-  const bool is_white = piece->colour == Colour::white;
-  if (piece->type == PieceType::pawn &&
+  const bool is_white = piece->colour == Colour::kWhite;
+  if (piece->type == PieceType::kPawn &&
       to->rank() == PromotionRank(piece->colour)) {
     if (uci.size() != 5 || from->rank() != (is_white ? 7 : 2)) {
       return std::nullopt;
@@ -39,7 +40,7 @@ std::optional<Move> Move::FromUci(
 
     // Pawn attacks only cover the diagonals. A quiet promotion goes straight.
     const bool valid_destination =
-        target ? (position.attacks_from(*from) & to->mask()) != 0
+        target ? (position.AttacksFrom(*from) & to->mask()) != 0
                : from->file() == to->file();
     if (!valid_destination) {
       return std::nullopt;
@@ -53,15 +54,17 @@ std::optional<Move> Move::FromUci(
     return std::nullopt;
   }
 
-  if (piece->type == PieceType::king &&
-      (is_white ? (uci == "e1g1" || uci == "e1c1")
-                : (uci == "e8g8" || uci == "e8c8"))) {
+  if (piece->type == PieceType::kKing &&
+      *from == HomeSquare(piece->colour, 'e') &&
+      (*to == HomeSquare(piece->colour, 'g') ||
+       *to == HomeSquare(piece->colour, 'c'))) {
     return Move(*from, *to, MoveType::kCastling);
   }
 
-  if (piece->type == PieceType::pawn && !target && from->file() != to->file()) {
+  if (piece->type == PieceType::kPawn && !target &&
+      from->file() != to->file()) {
     if (!(position.EnPassantTarget() & to->mask() &
-          position.attacks_from(*from))) {
+          position.AttacksFrom(*from))) {
       return std::nullopt;
     }
     return Move(*from, *to, MoveType::kEnPassant);
@@ -71,7 +74,7 @@ std::optional<Move> Move::FromUci(
 }
 
 std::string Move::ToUci() const {
-  std::string uci = from().to_algebraic() + to().to_algebraic();
+  std::string uci = from().ToAlgebraic() + to().ToAlgebraic();
   if (type() == MoveType::kPromotion) {
     uci += kPromotionSymbols[PromotionIndex()];
   }

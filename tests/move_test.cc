@@ -14,12 +14,9 @@ using stonewall::Position;
 bool ExpectMove(const Position& position, std::string_view uci, MoveType type,
                 std::optional<PieceType> promotion = std::nullopt) {
   const auto move = Move::FromUci(uci, position);
-  if (!move ||
-      move->from().to_algebraic() != uci.substr(0, 2) ||
-      move->to().to_algebraic() != uci.substr(2, 2) ||
-      move->type() != type ||
-      move->promotion() != promotion ||
-      move->ToUci() != uci ||
+  if (!move || move->from().ToAlgebraic() != uci.substr(0, 2) ||
+      move->to().ToAlgebraic() != uci.substr(2, 2) || move->type() != type ||
+      move->promotion() != promotion || move->ToUci() != uci ||
       Move::FromUci(move->ToUci(), position) != move) {
     std::cerr << "Wrong move for " << uci << '\n';
     return false;
@@ -32,28 +29,28 @@ bool ExpectMove(const Position& position, std::string_view uci, MoveType type,
 int main() {
   const Position start{};
   const auto capture =
-      Position::decode_fen("4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 2").value();
-  const auto white_ep =
-      Position::decode_fen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2").value();
-  const auto black_ep =
-      Position::decode_fen("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 2").value();
+      Position::FromFen("4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 2").value();
+  const auto white_en_passant =
+      Position::FromFen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2").value();
+  const auto black_en_passant =
+      Position::FromFen("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 2").value();
   if (!ExpectMove(start, "e2e4", MoveType::kNormal) ||
       !ExpectMove(capture, "e5d6", MoveType::kNormal) ||
-      !ExpectMove(white_ep, "e5d6", MoveType::kEnPassant) ||
-      !ExpectMove(black_ep, "d4e3", MoveType::kEnPassant)) {
+      !ExpectMove(white_en_passant, "e5d6", MoveType::kEnPassant) ||
+      !ExpectMove(black_en_passant, "d4e3", MoveType::kEnPassant)) {
     return 1;
   }
 
   // Same coordinates. We take the pawn on d6 normally and on d5 en passant.
-  if (Move::FromUci("e5d6", capture) == Move::FromUci("e5d6", white_ep)) {
+  if (Move::FromUci("e5d6", capture) ==
+      Move::FromUci("e5d6", white_en_passant)) {
     std::cerr << "En passant compared equal to a normal capture\n";
     return 1;
   }
 
-  auto missing_pawn = white_ep;
-  missing_pawn.set_piece(*stonewall::Square::from_algebraic("d5"),
-                         std::nullopt);
-  auto expired = white_ep;
+  auto missing_pawn = white_en_passant;
+  missing_pawn.set_piece(*stonewall::Square::FromAlgebraic("d5"), std::nullopt);
+  auto expired = white_en_passant;
   expired.en_passant_square.reset();
   if (Move::FromUci("e5d6", missing_pawn) || Move::FromUci("e5d6", expired)) {
     std::cerr << "Accepted invalid en passant capture\n";
@@ -61,9 +58,9 @@ int main() {
   }
 
   const auto white_castle =
-      Position::decode_fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1").value();
+      Position::FromFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1").value();
   const auto black_castle =
-      Position::decode_fen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1").value();
+      Position::FromFen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1").value();
   if (!ExpectMove(white_castle, "e1g1", MoveType::kCastling) ||
       !ExpectMove(white_castle, "e1c1", MoveType::kCastling) ||
       !ExpectMove(black_castle, "e8g8", MoveType::kCastling) ||
@@ -71,19 +68,19 @@ int main() {
     return 1;
   }
 
-  const auto white =
-      Position::decode_fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").value();
-  const auto black =
-      Position::decode_fen("4k3/8/8/8/8/8/6p1/4K2R b - - 0 1").value();
+  const auto white_promotion =
+      Position::FromFen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").value();
+  const auto black_promotion =
+      Position::FromFen("4k3/8/8/8/8/8/6p1/4K2R b - - 0 1").value();
   const auto promotion = MoveType::kPromotion;
-  if (!ExpectMove(white, "a7a8q", promotion, PieceType::queen) ||
-      !ExpectMove(white, "a7a8r", promotion, PieceType::rook) ||
-      !ExpectMove(white, "a7a8b", promotion, PieceType::bishop) ||
-      !ExpectMove(white, "a7a8n", promotion, PieceType::knight) ||
-      !ExpectMove(black, "g2h1q", promotion, PieceType::queen) ||
-      !ExpectMove(black, "g2h1r", promotion, PieceType::rook) ||
-      !ExpectMove(black, "g2h1b", promotion, PieceType::bishop) ||
-      !ExpectMove(black, "g2h1n", promotion, PieceType::knight)) {
+  if (!ExpectMove(white_promotion, "a7a8q", promotion, PieceType::kQueen) ||
+      !ExpectMove(white_promotion, "a7a8r", promotion, PieceType::kRook) ||
+      !ExpectMove(white_promotion, "a7a8b", promotion, PieceType::kBishop) ||
+      !ExpectMove(white_promotion, "a7a8n", promotion, PieceType::kKnight) ||
+      !ExpectMove(black_promotion, "g2h1q", promotion, PieceType::kQueen) ||
+      !ExpectMove(black_promotion, "g2h1r", promotion, PieceType::kRook) ||
+      !ExpectMove(black_promotion, "g2h1b", promotion, PieceType::kBishop) ||
+      !ExpectMove(black_promotion, "g2h1n", promotion, PieceType::kKnight)) {
     return 1;
   }
 
@@ -95,9 +92,8 @@ int main() {
     }
   }
 
-  for (const auto uci :
-       {"a7a8", "a7a8p", "a7a8k", "a7a8Q", "a7a8x", "a7b8q"}) {
-    if (Move::FromUci(uci, white)) {
+  for (const auto uci : {"a7a8", "a7a8p", "a7a8k", "a7a8Q", "a7a8x", "a7b8q"}) {
+    if (Move::FromUci(uci, white_promotion)) {
       std::cerr << "Accepted invalid promotion " << uci << '\n';
       return 1;
     }

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <system_error>
 
 namespace stonewall {
 namespace {
@@ -28,8 +29,8 @@ std::optional<FenFields> SplitFenFields(std::string_view fen) {
   return fields;
 }
 
-bool parse_piece_placement(std::string_view piece_placement,
-                           Position& position) {
+bool ParsePiecePlacement(std::string_view piece_placement, Position& position) {
+  // FEN starts at a8. Our bitboards start at a1.
   int rank_index{7};
   int file_index{0};
   bool previous_was_digit{false};
@@ -47,8 +48,8 @@ bool parse_piece_placement(std::string_view piece_placement,
         return false;
       }
     } else {
-      const auto piece = Piece::from_fen_symbol(symbol);
-      const auto square = Square::from_file_rank(file_index, rank_index);
+      const auto piece = Piece::FromFenSymbol(symbol);
+      const auto square = Square::FromFileRank(file_index, rank_index);
       if (!piece || !square) {
         return false;
       }
@@ -60,12 +61,13 @@ bool parse_piece_placement(std::string_view piece_placement,
   return rank_index == 0 && file_index == 8;
 }
 
-bool parse_castling_rights(std::string_view remaining,
-                           CastlingRights& castling_rights) {
+bool ParseCastlingRights(std::string_view remaining,
+                         CastlingRights& castling_rights) {
   if (remaining == "-") {
     castling_rights = {false, false, false, false};
     return true;
   }
+  // Reading each right once in FEN order leaves duplicates behind.
   const auto consume_right = [&remaining](char symbol) {
     if (!remaining.starts_with(symbol)) {
       return false;
@@ -73,12 +75,12 @@ bool parse_castling_rights(std::string_view remaining,
     remaining.remove_prefix(1);
     return true;
   };
-  castling_rights = {consume_right('K'), consume_right('Q'),
-                     consume_right('k'), consume_right('q')};
+  castling_rights = {consume_right('K'), consume_right('Q'), consume_right('k'),
+                     consume_right('q')};
   return remaining.empty();
 }
 
-bool parse_move_counter(std::string_view field, unsigned& counter) {
+bool ParseMoveCounter(std::string_view field, unsigned& counter) {
   const auto field_end = field.data() + field.size();
   const auto [parsed_end, error] =
       std::from_chars(field.data(), field_end, counter);
@@ -87,7 +89,7 @@ bool parse_move_counter(std::string_view field, unsigned& counter) {
 
 }  // namespace
 
-std::optional<Position> Position::decode_fen(std::string_view fen) {
+std::optional<Position> Position::FromFen(std::string_view fen) {
   const auto fields = SplitFenFields(fen);
   if (!fields) {
     return std::nullopt;
@@ -100,18 +102,19 @@ std::optional<Position> Position::decode_fen(std::string_view fen) {
 
   Position position{};
   position.bitboards_by_colour_.fill(ColourBitboards{{}});
-  position.side_to_move = active_colour == "w" ? Colour::white : Colour::black;
-  if (!parse_piece_placement(piece_placement, position) ||
-      !parse_castling_rights(castling_field, position.castling_rights) ||
-      !parse_move_counter(halfmove_field, position.halfmove_clock) ||
-      !parse_move_counter(fullmove_field, position.fullmove_number) ||
+  position.side_to_move =
+      active_colour == "w" ? Colour::kWhite : Colour::kBlack;
+  if (!ParsePiecePlacement(piece_placement, position) ||
+      !ParseCastlingRights(castling_field, position.castling_rights) ||
+      !ParseMoveCounter(halfmove_field, position.halfmove_clock) ||
+      !ParseMoveCounter(fullmove_field, position.fullmove_number) ||
       position.fullmove_number == 0) {
     return std::nullopt;
   }
 
   // FEN records the target even if we have no pawn that can take.
   if (en_passant_target != "-") {
-    position.en_passant_square = Square::from_algebraic(en_passant_target);
+    position.en_passant_square = Square::FromAlgebraic(en_passant_target);
     const int target_rank = EnPassantTargetRank(position.side_to_move);
     if (!position.en_passant_square ||
         position.en_passant_square->rank() != target_rank) {

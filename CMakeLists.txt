@@ -49,6 +49,7 @@ add_library(stonewall_position STATIC
     src/chess_move.cc
     src/fen_decoder.cpp
     src/move_generation.cc
+    src/perft.cc
     src/move_play.cc)
 target_link_libraries(stonewall_position PUBLIC stonewall_options)
 target_include_directories(stonewall_position PUBLIC src)
@@ -75,6 +76,8 @@ if(BUILD_TESTING)
     add_stonewall_test(make_move cc)
     add_stonewall_test(legal_moves cc)
     add_stonewall_test(perft cc)
+    # Depth five makes and undoes nearly five million moves, even under ASan.
+    set_tests_properties(perft PROPERTIES TIMEOUT 120)
     add_test(NAME board COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:stonewall> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/board.cmake)
     set_tests_properties(board PROPERTIES TIMEOUT 30)

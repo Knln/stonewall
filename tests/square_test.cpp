@@ -3,34 +3,34 @@
 #include <iostream>
 #include <string>
 
+using stonewall::Square;
+
 int main() {
-  unsigned index{0};
+  unsigned bit_index = 0;
   for (char rank{'1'}; rank <= '8'; ++rank) {
     for (char file{'a'}; file <= 'h'; ++file) {
-      const std::string text{file, rank};
-      const auto square = stonewall::Square::from_algebraic(text);
-      const auto indexed_square =
-          stonewall::Square::from_bit_index(static_cast<int>(index));
-      if (!square || square != indexed_square ||
-          square->bit_index() != index || square->file() != file ||
-          square->rank() != rank - '0' ||
-          square->to_algebraic() != text) {
-        std::cerr << "Wrong square for " << text << '\n';
+      const std::string coordinate{file, rank};
+      const auto square = Square::FromAlgebraic(coordinate);
+      const auto square_by_index =
+          Square::FromBitIndex(static_cast<int>(bit_index));
+      if (!square || square != square_by_index ||
+          square->bit_index() != bit_index || square->file() != file ||
+          square->rank() != rank - '0' || square->ToAlgebraic() != coordinate) {
+        std::cerr << "Wrong square for " << coordinate << '\n';
         return 1;
       }
-      ++index;
+      ++bit_index;
     }
   }
 
-  if (stonewall::Square::from_bit_index(-1) ||
-      stonewall::Square::from_bit_index(64)) {
+  if (Square::FromBitIndex(-1) || Square::FromBitIndex(64)) {
     std::cerr << "Accepted a bit index outside the board\n";
     return 1;
   }
 
-  for (const auto text : {"", "a", "a0", "a9", "A1", "i1", "a10"}) {
-    if (stonewall::Square::from_algebraic(text)) {
-      std::cerr << "Accepted invalid square '" << text << "'\n";
+  for (const auto coordinate : {"", "a", "a0", "a9", "A1", "i1", "a10"}) {
+    if (Square::FromAlgebraic(coordinate)) {
+      std::cerr << "Accepted invalid square '" << coordinate << "'\n";
       return 1;
     }
   }

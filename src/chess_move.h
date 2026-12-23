@@ -20,8 +20,8 @@ class Move {
  public:
   // We need the board here. e5d6 can be a normal capture or en passant.
   // This doesn't tell us whether the move is legal.
-  [[nodiscard]] static std::optional<Move> FromUci(
-      std::string_view uci, const Position& position);
+  [[nodiscard]] static std::optional<Move> FromUci(std::string_view uci,
+                                                   const Position& position);
   [[nodiscard]] std::string ToUci() const;
 
   [[nodiscard]] constexpr Square from() const {
@@ -68,18 +68,19 @@ class Move {
 
   // Keep these in the same order. We only store the two-bit index.
   static constexpr PieceType kPromotionPieces[] = {
-      PieceType::knight, PieceType::bishop, PieceType::rook, PieceType::queen};
+      PieceType::kKnight, PieceType::kBishop, PieceType::kRook,
+      PieceType::kQueen};
   static constexpr std::string_view kPromotionSymbols = "nbrq";
 
-  constexpr Move(Square from, Square to, MoveType type, unsigned promotion = 0)
+  constexpr Move(Square from, Square to, MoveType type,
+                 unsigned promotion_index = 0)
       : bits_(static_cast<std::uint16_t>(
-            from.bit_index() |
-            (to.bit_index() << kToShift) |
-            (promotion << kPromotionShift) |
+            from.bit_index() | (to.bit_index() << kToShift) |
+            (promotion_index << kPromotionShift) |
             (static_cast<unsigned>(type) << kTypeShift))) {}
 
   static constexpr Square DecodeSquare(int bits) {
-    return *Square::from_bit_index(bits & 63);
+    return *Square::FromBitIndex(bits & 63);
   }
 
   constexpr unsigned PromotionIndex() const {

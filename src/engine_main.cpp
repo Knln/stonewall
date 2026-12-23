@@ -1,11 +1,16 @@
+#include <charconv>
 #include <iostream>
+#include <optional>
+#include <span>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "chess_move.h"
 #include "chess_position.hpp"
 #include "move_generation.h"
 #include "move_play.h"
+#include "perft.h"
 
 namespace {
 
@@ -33,12 +38,69 @@ bool PlayMove(stonewall::Position& position,
   return false;
 }
 
+std::optional<unsigned> ParsePerftDepth(std::string_view text) {
+  // The starting position alone exceeds a 64-bit count at depth 14.
+  constexpr unsigned kMaxDepth = 13;
+  unsigned depth = 0;
+  const char* end = text.data() + text.size();
+  const auto [parsed_end, error] = std::from_chars(text.data(), end, depth);
+  if (error != std::errc{} || parsed_end != end || depth > kMaxDepth) {
+    return std::nullopt;
+  }
+  return depth;
+}
+
+int RunPerftCommand(std::span<char* const> arguments) {
+  const bool show_nodes_per_move =
+      std::string_view{arguments.front()} == "--divide";
+  const auto depth = ParsePerftDepth(arguments.size() > 1 ? arguments[1] : "");
+  if (!depth) {
+    std::cerr << "error: expected a depth from 0 to 13\n";
+    return 2;
+  }
+
+  stonewall::Position position;
+  auto remaining = arguments.subspan(2);
+  if (!remaining.empty() && std::string_view{remaining.front()} == "--fen") {
+    const std::string_view fen = remaining.size() > 1 ? remaining[1] : "";
+    const auto fen_position = stonewall::Position::FromFen(fen);
+    if (!fen_position ||
+        !fen_position->king_square(stonewall::Colour::kWhite) ||
+        !fen_position->king_square(stonewall::Colour::kBlack)) {
+      std::cerr << "error: expected a quoted FEN with both kings\n";
+      return 2;
+    }
+    position = *fen_position;
+    remaining = remaining.subspan(2);
+  }
+
+  std::vector<stonewall::UndoState> history;
+  for (const std::string_view argument : remaining) {
+    if (!PlayMove(position, history, argument)) {
+      return 2;
+    }
+  }
+
+  const auto result = stonewall::Perft(position, *depth);
+  if (!result) {
+    std::cerr << "error: " << result.error() << '\n';
+    return 1;
+  }
+  if (show_nodes_per_move) {
+    for (const auto& branch : result->branches) {
+      std::cout << branch.move.ToUci() << ' ' << branch.nodes << '\n';
+    }
+  }
+  std::cout << "Nodes: " << result->total_nodes << '\n';
+  return 0;
+}
+
 void PrintPosition(const stonewall::Position& position) {
   for (int rank_index = 7; rank_index >= 0; --rank_index) {
     std::cout << rank_index + 1;
     for (int file_index = 0; file_index < 8; ++file_index) {
       const auto square =
-          stonewall::Square::from_file_rank(file_index, rank_index).value();
+          stonewall::Square::FromFileRank(file_index, rank_index).value();
       const auto piece = position.piece_on(square);
       std::cout << ' ' << (piece ? piece->fen_symbol() : '.');
     }
@@ -58,6 +120,10 @@ void PrintLegalMoves(const stonewall::Position& position) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
+  if (argc > 1 && (std::string_view{argv[1]} == "--perft" ||
+                   std::string_view{argv[1]} == "--divide")) {
+    return RunPerftCommand({argv + 1, argv + argc});
+  }
   bool show_version = false;
   bool show_board = false;
   bool show_moves = false;
@@ -92,7 +158,11 @@ int main(int argc, char* argv[]) {
     }
   } else {
     std::cout << "Usage: stonewall [--board] [--moves] [MOVE|undo]...\n"
+                 "       stonewall (--perft|--divide) DEPTH [--fen FEN] "
+                 "[MOVE|undo]...\n"
                  "C++23 chess engine.\n"
+                 "  --perft    Count legal move sequences at depth 0 to 13\n"
+                 "  --divide   Also show each first move and its count\n"
                  "  --help     Show this help (also the default)\n"
                  "  --version  Show the project version\n"
                  "  --board    Print the board after the given moves\n"

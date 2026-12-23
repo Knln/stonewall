@@ -21,7 +21,7 @@ consteval std::array<Bitboard, 64> MakeAttackTable(
     for (const auto [file_step, rank_step] : offsets) {
       const int file = static_cast<int>(origin % 8) + file_step;
       const int rank = static_cast<int>(origin / 8) + rank_step;
-      if (const auto target = Square::from_file_rank(file, rank)) {
+      if (const auto target = Square::FromFileRank(file, rank)) {
         attacks[origin] |= target->mask();
       }
     }
@@ -31,12 +31,10 @@ consteval std::array<Bitboard, 64> MakeAttackTable(
 
 constexpr auto kWhitePawnAttacks = MakeAttackTable({{-1, 1}, {1, 1}});
 constexpr auto kBlackPawnAttacks = MakeAttackTable({{-1, -1}, {1, -1}});
-constexpr auto kKnightAttacks = MakeAttackTable({
-  {-2, -1}, {-2, 1}, {-1, -2}, {-1, 2}, {1, -2}, {1, 2}, {2, -1}, {2, 1}
-});
-constexpr auto kKingAttacks = MakeAttackTable({
-  {-1, -1}, {-1, 0}, {-1, 1}, {0, -1}, {0, 1}, {1, -1}, {1, 0}, {1, 1}
-});
+constexpr auto kKnightAttacks = MakeAttackTable(
+    {{-2, -1}, {-2, 1}, {-1, -2}, {-1, 2}, {1, -2}, {1, 2}, {2, -1}, {2, 1}});
+constexpr auto kKingAttacks = MakeAttackTable(
+    {{-1, -1}, {-1, 0}, {-1, 1}, {0, -1}, {0, 1}, {1, -1}, {1, 0}, {1, 1}});
 
 constexpr Offset kBishopDirections[]{{-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
 constexpr Offset kRookDirections[]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
@@ -47,7 +45,7 @@ Bitboard SlidingAttacks(unsigned origin, Bitboard occupancy,
   for (const auto [file_step, rank_step] : directions) {
     int file = static_cast<int>(origin % 8) + file_step;
     int rank = static_cast<int>(origin / 8) + rank_step;
-    while (const auto target = Square::from_file_rank(file, rank)) {
+    while (const auto target = Square::FromFileRank(file, rank)) {
       // Include the first blocker. If it's ours, we defend that square.
       attacks |= target->mask();
       if (occupancy & target->mask()) {
@@ -62,19 +60,19 @@ Bitboard SlidingAttacks(unsigned origin, Bitboard occupancy,
 
 Bitboard PieceAttacks(Piece piece, unsigned origin, Bitboard occupancy) {
   switch (piece.type) {
-    case PieceType::pawn:
-      return piece.colour == Colour::white ? kWhitePawnAttacks[origin]
-                                           : kBlackPawnAttacks[origin];
-    case PieceType::knight:
+    case PieceType::kPawn:
+      return piece.colour == Colour::kWhite ? kWhitePawnAttacks[origin]
+                                            : kBlackPawnAttacks[origin];
+    case PieceType::kKnight:
       return kKnightAttacks[origin];
-    case PieceType::bishop:
+    case PieceType::kBishop:
       return SlidingAttacks(origin, occupancy, kBishopDirections);
-    case PieceType::rook:
+    case PieceType::kRook:
       return SlidingAttacks(origin, occupancy, kRookDirections);
-    case PieceType::queen:
+    case PieceType::kQueen:
       return SlidingAttacks(origin, occupancy, kBishopDirections) |
              SlidingAttacks(origin, occupancy, kRookDirections);
-    case PieceType::king:
+    case PieceType::kKing:
       return kKingAttacks[origin];
   }
   return 0;
@@ -82,7 +80,7 @@ Bitboard PieceAttacks(Piece piece, unsigned origin, Bitboard occupancy) {
 
 }  // namespace
 
-Bitboard Position::attacks_from(Square origin) const {
+Bitboard Position::AttacksFrom(Square origin) const {
   const auto piece = piece_on(origin);
   return piece ? PieceAttacks(*piece, origin.bit_index(), occupancy()) : 0;
 }
@@ -90,37 +88,40 @@ Bitboard Position::attacks_from(Square origin) const {
 bool Position::IsSquareAttacked(Square target, Colour attacker) const {
   // If we only care about the king's square, we can look back from it
   // instead of building the attack map for every enemy piece.
-  const unsigned index = target.bit_index();
+  const unsigned target_index = target.bit_index();
 
   // Looking back from the target reverses the direction of pawn attacks.
-  const Bitboard pawn_origins = attacker == Colour::white
-                                   ? kBlackPawnAttacks[index]
-                                   : kWhitePawnAttacks[index];
-  if ((pawn_origins & pieces(attacker, PieceType::pawn)) ||
-      (kKnightAttacks[index] & pieces(attacker, PieceType::knight)) ||
-      (kKingAttacks[index] & pieces(attacker, PieceType::king))) {
+  const Bitboard pawn_origins = attacker == Colour::kWhite
+                                    ? kBlackPawnAttacks[target_index]
+                                    : kWhitePawnAttacks[target_index];
+  if ((pawn_origins & pieces(attacker, PieceType::kPawn)) ||
+      (kKnightAttacks[target_index] & pieces(attacker, PieceType::kKnight)) ||
+      (kKingAttacks[target_index] & pieces(attacker, PieceType::kKing))) {
     return true;
   }
 
-  const Bitboard queens = pieces(attacker, PieceType::queen);
-  const Bitboard diagonal = pieces(attacker, PieceType::bishop) | queens;
-  const Bitboard orthogonal = pieces(attacker, PieceType::rook) | queens;
+  const Bitboard queens = pieces(attacker, PieceType::kQueen);
+  const Bitboard diagonal_sliders =
+      pieces(attacker, PieceType::kBishop) | queens;
+  const Bitboard orthogonal_sliders =
+      pieces(attacker, PieceType::kRook) | queens;
   const Bitboard occupied = occupancy();
-  const auto sees_slider = [index, occupied](
-      Bitboard sliders, std::span<const Offset> rays) {
-    return sliders && (SlidingAttacks(index, occupied, rays) & sliders);
+  const auto sees_slider = [target_index, occupied](
+                               Bitboard sliders, std::span<const Offset> rays) {
+    return sliders && (SlidingAttacks(target_index, occupied, rays) & sliders);
   };
-  return sees_slider(diagonal, kBishopDirections) ||
-         sees_slider(orthogonal, kRookDirections);
+  return sees_slider(diagonal_sliders, kBishopDirections) ||
+         sees_slider(orthogonal_sliders, kRookDirections);
 }
 
-Bitboard Position::attacks_by(Colour colour) const {
+Bitboard Position::AttacksBy(Colour colour) const {
   const Bitboard occupied_squares = occupancy();
   const auto& by_piece_type = piece_bitboards(colour);
   Bitboard attacks{};
-  for (unsigned index = 0; index < by_piece_type.size(); ++index) {
-    const Piece piece{colour, static_cast<PieceType>(index)};
-    Bitboard origins = by_piece_type[index];
+  for (unsigned type_index = 0; type_index < by_piece_type.size();
+       ++type_index) {
+    const Piece piece{colour, static_cast<PieceType>(type_index)};
+    Bitboard origins = by_piece_type[type_index];
     while (origins) {
       const Square origin = PopFirstSquare(origins);
       attacks |= PieceAttacks(piece, origin.bit_index(), occupied_squares);

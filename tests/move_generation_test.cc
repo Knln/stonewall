@@ -46,7 +46,7 @@ bool ExpectMoves(const Position& position, std::string_view origin,
 }
 
 Position Board(std::string_view fen) {
-  return Position::decode_fen(fen).value();
+  return Position::FromFen(fen).value();
 }
 
 }  // namespace
@@ -88,11 +88,11 @@ int main() {
   const auto white_promotion = Board("1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1");
   const auto black_promotion = Board("4k3/8/8/8/8/8/7p/4K1R1 b - - 0 1");
   if (!ExpectMoves(white_promotion, "a7",
-                   {"a7a8n", "a7a8b", "a7a8r", "a7a8q",
-                    "a7b8n", "a7b8b", "a7b8r", "a7b8q"}) ||
+                   {"a7a8n", "a7a8b", "a7a8r", "a7a8q", "a7b8n", "a7b8b",
+                    "a7b8r", "a7b8q"}) ||
       !ExpectMoves(black_promotion, "h2",
-                   {"h2h1n", "h2h1b", "h2h1r", "h2h1q",
-                    "h2g1n", "h2g1b", "h2g1r", "h2g1q"})) {
+                   {"h2h1n", "h2h1b", "h2h1r", "h2h1q", "h2g1n", "h2g1b",
+                    "h2g1r", "h2g1q"})) {
     return 1;
   }
 

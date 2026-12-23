@@ -5,5 +5,4 @@ AllowShortLoopsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Empty
 SortIncludes: Never
 BreakStringLiterals: false
-# Keep hand-wrapped conditions and bitboard expressions together.
-ColumnLimit: 0
+ColumnLimit: 80

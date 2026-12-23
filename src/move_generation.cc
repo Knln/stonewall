@@ -20,7 +20,7 @@ Bitboard PawnPushes(Square from, bool is_white, Bitboard occupied) {
 
 Bitboard CastlingTargets(const Position& position) {
   const Colour side_to_move = position.side_to_move;
-  const bool is_white = side_to_move == Colour::white;
+  const bool is_white = side_to_move == Colour::kWhite;
   const auto& rights = position.castling_rights;
   const bool has_kingside_right =
       is_white ? rights.white_kingside : rights.black_kingside;
@@ -30,8 +30,8 @@ Bitboard CastlingTargets(const Position& position) {
     return 0;
   }
 
-  const Bitboard king = position.pieces(side_to_move, PieceType::king);
-  const Bitboard rooks = position.pieces(side_to_move, PieceType::rook);
+  const Bitboard king = position.pieces(side_to_move, PieceType::kKing);
+  const Bitboard rooks = position.pieces(side_to_move, PieceType::kRook);
   const auto back_rank = [side_to_move](char file) {
     return HomeSquare(side_to_move, file).mask();
   };
@@ -61,13 +61,14 @@ class MoveTargets {
   explicit MoveTargets(const Position& position) : position_(position) {}
 
   Bitboard From(Square from) const {
-    const Bitboard attacks = position_.attacks_from(from);
+    const Bitboard attacks = position_.AttacksFrom(from);
     if (!(pawns_ & from.mask())) {
       return attacks & destinations_;
     }
-    const Bitboard captures = attacks & (capturable_pieces_ | en_passant_);
-    const Bitboard pushes =
-        PawnPushes(from, side_ == Colour::white, position_.occupancy());
+    const Bitboard captures =
+        attacks & (capturable_pieces_ | en_passant_target_);
+    const Bitboard pushes = PawnPushes(from, side_to_move_ == Colour::kWhite,
+                                       position_.occupancy());
     return captures | pushes;
   }
 
@@ -75,23 +76,25 @@ class MoveTargets {
     if (!(pawns_ & from.mask())) {
       return MoveType::kNormal;
     }
-    if (to.rank() == PromotionRank(side_)) {
+    if (to.rank() == PromotionRank(side_to_move_)) {
       return MoveType::kPromotion;
     }
-    return (to.mask() & en_passant_) ? MoveType::kEnPassant
-                                     : MoveType::kNormal;
+    return (to.mask() & en_passant_target_) ? MoveType::kEnPassant
+                                            : MoveType::kNormal;
   }
+
 
  private:
   const Position& position_;
-  const Colour side_ = position_.side_to_move;
-  const Colour opponent_ = Opposite(side_);
-  const Bitboard pawns_ = position_.pieces(side_, PieceType::pawn);
-  const Bitboard enemy_king_ = position_.pieces(opponent_, PieceType::king);
-  const Bitboard destinations_ = ~(position_.occupancy(side_) | enemy_king_);
+  const Colour side_to_move_ = position_.side_to_move;
+  const Colour opponent_ = Opposite(side_to_move_);
+  const Bitboard pawns_ = position_.pieces(side_to_move_, PieceType::kPawn);
+  const Bitboard opponent_king_ = position_.pieces(opponent_, PieceType::kKing);
+  const Bitboard destinations_ =
+      ~(position_.occupancy(side_to_move_) | opponent_king_);
   const Bitboard capturable_pieces_ =
-      position_.occupancy(opponent_) & ~enemy_king_;
-  const Bitboard en_passant_ = position_.EnPassantTarget();
+      position_.occupancy(opponent_) & ~opponent_king_;
+  const Bitboard en_passant_target_ = position_.EnPassantTarget();
 };
 
 }  // namespace
@@ -102,7 +105,7 @@ bool IsPseudoLegal(const Position& position, Move move) {
     return false;
   }
   if (move.type() == MoveType::kCastling) {
-    return piece->type == PieceType::king &&
+    return piece->type == PieceType::kKing &&
            move.from() == HomeSquare(piece->colour, 'e') &&
            (CastlingTargets(position) & move.to().mask());
   }

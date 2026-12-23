@@ -3,13 +3,15 @@
 #include <iostream>
 #include <string_view>
 
-using namespace stonewall;
+using stonewall::Colour;
+using stonewall::Position;
+using stonewall::Square;
 
 int main() {
   const Position start{};
-  const auto decoded = Position::decode_fen(
+  const auto decoded = Position::FromFen(
       "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-  for (const auto colour : {Colour::white, Colour::black}) {
+  for (const auto colour : {Colour::kWhite, Colour::kBlack}) {
     if (!decoded ||
         decoded->piece_bitboards(colour) != start.piece_bitboards(colour) ||
         decoded->occupancy(colour) != start.occupancy(colour)) {
@@ -18,11 +20,10 @@ int main() {
     }
   }
 
-  const auto sparse =
-      Position::decode_fen("r3k3/8/8/8/8/8/8/4K2R w Kq - 12 37");
-  if (!sparse || sparse->occupancy(Colour::white) != 0x90 ||
-      sparse->occupancy(Colour::black) != (0x11ULL << 56) ||
-      sparse->side_to_move != Colour::white || sparse->en_passant_square ||
+  const auto sparse = Position::FromFen("r3k3/8/8/8/8/8/8/4K2R w Kq - 12 37");
+  if (!sparse || sparse->occupancy(Colour::kWhite) != 0x90 ||
+      sparse->occupancy(Colour::kBlack) != (0x11ULL << 56) ||
+      sparse->side_to_move != Colour::kWhite || sparse->en_passant_square ||
       !sparse->castling_rights.white_kingside ||
       sparse->castling_rights.white_queenside ||
       sparse->castling_rights.black_kingside ||
@@ -32,21 +33,19 @@ int main() {
     return 1;
   }
 
-  const auto ep = Position::decode_fen("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 23");
-  if (!ep || ep->side_to_move != Colour::black ||
-      ep->en_passant_square != Square::from_algebraic("e3") ||
-      ep->castling_rights.white_kingside ||
-      ep->castling_rights.white_queenside ||
-      ep->castling_rights.black_kingside ||
-      ep->castling_rights.black_queenside) {
+  const auto after_e4 = Position::FromFen("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 23");
+  if (!after_e4 || after_e4->side_to_move != Colour::kBlack ||
+      after_e4->en_passant_square != Square::FromAlgebraic("e3") ||
+      after_e4->castling_rights.white_kingside ||
+      after_e4->castling_rights.white_queenside ||
+      after_e4->castling_rights.black_kingside ||
+      after_e4->castling_rights.black_queenside) {
     std::cerr << "Wrong en passant position\n";
     return 1;
   }
 
-  const auto after_d5 =
-      Position::decode_fen("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 2");
-  if (!after_d5 ||
-      after_d5->en_passant_square != Square::from_algebraic("d6")) {
+  const auto after_d5 = Position::FromFen("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 2");
+  if (!after_d5 || after_d5->en_passant_square != Square::FromAlgebraic("d6")) {
     std::cerr << "Lost en passant target without an adjacent pawn\n";
     return 1;
   }
@@ -62,7 +61,7 @@ int main() {
         "8/8/8/8/8/8/8/8 w - e3 0 1", "8/8/8/8/8/8/8/8 w - - -1 1",
         "8/8/8/8/8/8/8/8 w - - 0 0", "8/8/8/8/8/8/8/8 w - - 0",
         "8/8/8/8/8/8/8/8 w - - 0 1x", "8/8/8/8/8/8/8/8 w - - 0 1 extra"}) {
-    if (Position::decode_fen(fen)) {
+    if (Position::FromFen(fen)) {
       std::cerr << "Accepted invalid FEN: " << fen << '\n';
       return 1;
     }

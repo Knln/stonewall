@@ -1,12 +1,20 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeftRight, ArrowRight, Bot, Cpu, MousePointer2, Plus, Swords, X } from 'lucide-react'
-import { Board, notation, type Position } from './Board'
+import { Board, moveNotation, type Position } from './Board'
 import { Piece } from './Piece'
 import { MoveList, type Entry } from './MoveList'
 import './style.css'
 
-const example = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6'.split(' ')
+const giuocoPiano: Entry[] = [
+  { move: 'e2e4', label: 'e4' }, { move: 'e7e5', label: 'e5' },
+  { move: 'g1f3', label: 'Nf3' }, { move: 'b8c6', label: 'Nc6' },
+  { move: 'f1c4', label: 'Bc4' }, { move: 'f8c5', label: 'Bc5' },
+]
+const exampleLine: Entry[] = [
+  ...giuocoPiano,
+  { move: 'c2c3', label: 'c3' }, { move: 'g8f6', label: 'Nf6' },
+]
 const initial: Position = {
   board: 'RNBQKBNRPPPPPPPP................................pppppppprnbqkbnr',
   best: '', moves: [], check: false, score: 0,
@@ -25,8 +33,7 @@ function Player({ side, engine, active }: { side: Side, engine: Side | null, act
 }
 
 function App() {
-  const [line, setLine] = useState<Entry[]>(() => example.map((move, i) =>
-    ({move, label: ['e4','e5','Nf3','Nc6','Bc4','Bc5','c3','Nf6'][i]})))
+  const [line, setLine] = useState(exampleLine)
   const [gameId, resetBoard] = useState(0)
   const [ply, go] = useState(line.length)
   const [engine, setEngine] = useState<Side | null>(null)
@@ -39,16 +46,16 @@ function App() {
   const key = line.slice(0, ply).map(entry => 'move=' + entry.move).join('&')
   const {position} = result
   const ready = key === result.key
-  const side = ply % 2 ? 'Black' : 'White'
-  const ended = ready && !position.moves.length
-  const review = !!engine && ply < line.length
-  const thinking = engine === side && !review && !ended
+  const sideToMove = ply % 2 ? 'Black' : 'White'
+  const gameOver = ready && position.moves.length === 0
+  const reviewingGame = engine !== null && ply < line.length
+  const engineToMove = engine === sideToMove && !reviewingGame && !gameOver
   const score = position.score / 100
   const evaluation = Math.abs(score) >= 300 ? (score > 0 ? '+M' : '−M')
     : (score > 0 ? '+' : '') + score.toFixed(2)
 
   function play(move: string) {
-    setLine([...line.slice(0, ply), {move, label: notation(position, move)}])
+    setLine([...line.slice(0, ply), {move, label: moveNotation(position, move)}])
     go(ply + 1)
   }
 
@@ -82,10 +89,10 @@ function App() {
   }, [key, retry])
 
   useEffect(() => {
-    if (!ready || !thinking || dialog) return
+    if (!ready || !engineToMove || dialog) return
     const timer = setTimeout(() => play(position.best), 480)
     return () => clearTimeout(timer)
-  }, [ready, thinking, dialog, position, ply])
+  }, [ready, engineToMove, dialog, position, ply])
 
   useEffect(() => {
     function navigate(e: KeyboardEvent) {
@@ -101,7 +108,18 @@ function App() {
   const top = flipped ? 'White' : 'Black'
   const bottom = flipped ? 'Black' : 'White'
   const advantage = Math.min(96, Math.max(4, 50 + score * 8))
-  const opening = ply >= 6 && line.slice(0,6).every((e,i) => example[i] === e.move)
+  const isGiuocoPiano = ply >= giuocoPiano.length &&
+    giuocoPiano.every((entry, index) => line[index].move === entry.move)
+
+  function analysisStatus() {
+    if (!ready) return 'Analysing…'
+    if (gameOver) return position.check ? 'Checkmate' : 'Stalemate'
+    if (engineToMove) return 'Thinking…'
+    if (position.check) return 'Check'
+    if (Math.abs(score) < 0.3) return 'Equal position'
+    return score > 0 ? 'White is better' : 'Black is better'
+  }
+
   return <>
     <header><nav>
       <div className="brand"><Piece symbol="R"/>Stonewall</div>
@@ -111,23 +129,21 @@ function App() {
     </nav></header>
     <main>
       <section className="game">
-        <Player side={top} engine={engine} active={!ended && side === top}/>
+        <Player side={top} engine={engine} active={!gameOver && sideToMove === top}/>
         <div className="rail" title={'White evaluation ' + evaluation}>
           <div style={{height: advantage + '%', [flipped ? 'top' : 'bottom']: 0}} />
         </div>
         <Board key={gameId + result.key} position={position} flipped={flipped}
-          disabled={!ready || thinking || review || ended} play={play}
+          disabled={!ready || engineToMove || reviewingGame || gameOver} play={play}
           last={line[ply - 1]?.move} hint={hint && ready}/>
-        <Player side={bottom} engine={engine} active={!ended && side === bottom}/>
+        <Player side={bottom} engine={engine} active={!gameOver && sideToMove === bottom}/>
       </section>
       <aside>
         <article className="analysis">
           <h2><Cpu/>Stonewall<span className="depth">Depth 2</span></h2>
           <div className="score"><strong>{ready ? evaluation : '…'}</strong>
             {error ? <button onClick={() => refresh(retry + 1)}>Retry analysis</button>
-              : !ready ? 'Analysing…' : ended ? (position.check ? 'Checkmate' : 'Stalemate')
-              : thinking ? 'Thinking…' : position.check ? 'Check' : Math.abs(score) < .3 ? 'Equal position'
-              : score > 0 ? 'White is better' : 'Black is better'}
+              : analysisStatus()}
           </div>
           <div className="suggestion">
             <span>Best move</span>
@@ -136,7 +152,7 @@ function App() {
               onClick={() => showHint(!hint)} />
           </div>
         </article>
-        <MoveList line={line} ply={ply} go={go} opening={opening} onFlip={() => flip(!flipped)} />
+        <MoveList line={line} ply={ply} go={go} isGiuocoPiano={isGiuocoPiano} onFlip={() => flip(!flipped)} />
         {engine ? <button onClick={() => {setEngine(null); showHint(true)}}><ArrowLeftRight/>Analyse this game</button>
           : <footer><MousePointer2/>Right-drag to draw arrows</footer>}
       </aside>

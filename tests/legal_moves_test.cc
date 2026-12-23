@@ -2,6 +2,7 @@
 #include "move_play.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <iostream>
 #include <string_view>
 #include <vector>
@@ -16,23 +17,45 @@ using stonewall::Position;
 using stonewall::UnmakeMove;
 
 Position Board(std::string_view fen) {
-  return Position::decode_fen(fen).value();
+  return Position::FromFen(fen).value();
 }
 
-bool ExpectLegality(Position position, Move move, bool expected) {
+bool ExpectLegalMoves(const Position& position,
+                      std::initializer_list<std::string_view> expected_moves) {
+  std::vector<Move> moves;
+  GenerateLegalMoves(position, moves);
+  std::vector<std::string_view> unmatched(expected_moves);
+  // Remove each match so a duplicate fails even if the total is right.
+  for (const Move move : moves) {
+    const auto uci = move.ToUci();
+    const auto match = std::find(unmatched.begin(), unmatched.end(), uci);
+    if (match == unmatched.end()) {
+      std::cerr << "Unexpected or duplicate legal move " << uci << '\n';
+      return false;
+    }
+    unmatched.erase(match);
+  }
+  if (!unmatched.empty()) {
+    std::cerr << "Missing legal move " << unmatched.front() << '\n';
+    return false;
+  }
+  return true;
+}
+
+bool ExpectLegality(Position position, Move move, bool should_be_legal) {
   const Position before = position;
   std::vector<Move> legal_moves;
   GenerateLegalMoves(position, legal_moves);
   const auto occurrences =
       std::count(legal_moves.begin(), legal_moves.end(), move);
-  if (occurrences != (expected ? 1 : 0) ||
-      IsLegal(position, move) != expected || position != before) {
+  if (occurrences != (should_be_legal ? 1 : 0) ||
+      IsLegal(position, move) != should_be_legal || position != before) {
     std::cerr << "Wrong legality for " << move.ToUci() << '\n';
     return false;
   }
 
   const auto undo = MakeMove(position, move);
-  if (undo.has_value() != expected) {
+  if (undo.has_value() != should_be_legal) {
     std::cerr << "Wrong make result for " << move.ToUci() << '\n';
     return false;
   }
@@ -47,9 +70,9 @@ bool ExpectLegality(Position position, Move move, bool expected) {
 }
 
 bool ExpectLegality(const Position& position, std::string_view uci,
-                    bool expected) {
+                    bool should_be_legal) {
   const auto move = Move::FromUci(uci, position).value();
-  return ExpectLegality(position, move, expected);
+  return ExpectLegality(position, move, should_be_legal);
 }
 
 }  // namespace
@@ -69,24 +92,35 @@ int main() {
     return 1;
   }
 
-  const auto pin = Board("k3r3/8/8/8/8/8/4R3/4K3 w - - 8 12");
-  if (!ExpectLegality(pin, "e2d2", false) ||
-      !ExpectLegality(pin, "e2e8", true)) {
+  const auto pinned_rook = Board("k3r3/8/8/8/8/8/4R3/4K3 w - - 8 12");
+  if (!ExpectLegality(pinned_rook, "e2d2", false) ||
+      !ExpectLegality(pinned_rook, "e2e8", true)) {
+    return 1;
+  }
+
+  // All six knight moves open the e-file. Only the king can move.
+  const auto pinned_knight = Board("k3r3/8/8/8/8/8/4N3/4K3 w - - 0 1");
+  if (!ExpectLegalMoves(pinned_knight, {"e1d1", "e1d2", "e1f1", "e1f2"})) {
     return 1;
   }
 
   // Blocking the rook still leaves the bishop on b4 giving check.
   const auto double_check = Board("4r2k/8/8/8/1b6/8/R7/4K3 w - - 0 1");
-  if (!ExpectLegality(double_check, "a2e2", false) ||
+  if (!ExpectLegalMoves(double_check, {"e1d1", "e1f1", "e1f2"}) ||
+      !ExpectLegality(double_check, "a2e2", false) ||
       !ExpectLegality(double_check, "e1f1", true)) {
     return 1;
   }
 
   // Taking on g6 clears both f5 and g5. The rook on h5 then sees our king.
-  const auto discovery = Board("k7/8/8/4KPpr/8/8/8/8 w - g6 0 2");
-  const auto evasion = Board("k7/8/8/3pP3/4K3/8/8/8 w - d6 0 2");
-  if (!ExpectLegality(discovery, "f5g6", false) ||
-      !ExpectLegality(evasion, "e5d6", true)) {
+  const auto en_passant_exposes_king = Board("k7/8/8/4KPpr/8/8/8/8 w - g6 0 2");
+  const auto en_passant_escapes_check =
+      Board("k7/8/8/3pP3/4K3/8/8/8 w - d6 0 2");
+  if (!ExpectLegalMoves(
+          en_passant_exposes_king,
+          {"e5d4", "e5d5", "e5d6", "e5e4", "e5e6", "e5f6", "f5f6"}) ||
+      !ExpectLegality(en_passant_exposes_king, "f5g6", false) ||
+      !ExpectLegality(en_passant_escapes_check, "e5d6", true)) {
     return 1;
   }
 
@@ -94,8 +128,9 @@ int main() {
   // take the wrong pawn.
   const auto capture = Board("k7/8/3p4/4P3/4K3/8/8/8 w - - 0 2");
   const auto stale_capture = Move::FromUci("e5d6", capture).value();
-  const auto stale_en_passant = Move::FromUci("e5d6", evasion).value();
-  if (!ExpectLegality(evasion, stale_capture, false) ||
+  const auto stale_en_passant =
+      Move::FromUci("e5d6", en_passant_escapes_check).value();
+  if (!ExpectLegality(en_passant_escapes_check, stale_capture, false) ||
       !ExpectLegality(capture, stale_en_passant, false)) {
     return 1;
   }

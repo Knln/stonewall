@@ -7,11 +7,11 @@ type Props = {
   line: Entry[]
   ply: number
   go: (ply: number) => void
-  opening: boolean
+  isGiuocoPiano: boolean
   onFlip: () => void
 }
 
-export function MoveList({ line, ply, go, opening, onFlip }: Props) {
+export function MoveList({ line, ply, go, isGiuocoPiano, onFlip }: Props) {
   const history = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const list = history.current!
@@ -22,8 +22,8 @@ export function MoveList({ line, ply, go, opening, onFlip }: Props) {
 
   return <article className="moves">
     <h2><List/>Moves <button className="icon" title="Flip board" aria-label="Flip board"
-      onClick={() => onFlip()}><Repeat2/></button></h2>
-    {opening && <div className="opening">Italian Game <span>Giuoco Piano</span></div>}
+      onClick={onFlip}><Repeat2/></button></h2>
+    {isGiuocoPiano && <div className="opening">Italian Game <span>Giuoco Piano</span></div>}
     <div className="history" ref={history}>
       {!line.length && <p>Make a move to start.</p>}
       {line.map((entry, i) => <React.Fragment key={i}>

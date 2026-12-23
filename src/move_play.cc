@@ -32,7 +32,7 @@ void UnmakeMove(Position& position, const UndoState& undo) {
   if (move.type() == MoveType::kCastling) {
     const auto rook = RookMove(colour, move);
     position.set_piece(rook.to, std::nullopt);
-    position.set_piece(rook.from, Piece{colour, PieceType::rook});
+    position.set_piece(rook.from, Piece{colour, PieceType::kRook});
   }
   position.side_to_move = colour;
   position.castling_rights = undo.castling_rights;
@@ -45,14 +45,14 @@ namespace {
 
 Square CaptureSquare(Move move) {
   if (move.type() == MoveType::kEnPassant) {
-    return Square::from_coordinates(move.to().file(), move.from().rank())
+    return Square::FromCoordinates(move.to().file(), move.from().rank())
         .value();
   }
   return move.to();
 }
 
 // FEN accepts the full unsigned range. Don't let a long game reset a clock.
-void Increment(unsigned& counter) {
+void IncrementMoveCounter(unsigned& counter) {
   if (counter < std::numeric_limits<unsigned>::max()) {
     ++counter;
   }
@@ -72,38 +72,38 @@ void ApplyMove(Position& position, const UndoState& undo) {
   } else if (move.type() == MoveType::kCastling) {
     const auto rook = RookMove(piece.colour, move);
     position.set_piece(rook.from, std::nullopt);
-    position.set_piece(rook.to, Piece{piece.colour, PieceType::rook});
+    position.set_piece(rook.to, Piece{piece.colour, PieceType::kRook});
   }
-  const PieceType placed = move.promotion().value_or(piece.type);
-  position.set_piece(move.to(), Piece{piece.colour, placed});
+  const PieceType piece_type_after_move = move.promotion().value_or(piece.type);
+  position.set_piece(move.to(), Piece{piece.colour, piece_type_after_move});
 
   position.side_to_move = Opposite(piece.colour);
   position.en_passant_square.reset();
-  if (piece.type == PieceType::pawn &&
+  if (piece.type == PieceType::kPawn &&
       std::abs(move.to().rank() - move.from().rank()) == 2) {
-    position.en_passant_square = Square::from_coordinates(
+    position.en_passant_square = Square::FromCoordinates(
         move.from().file(), EnPassantTargetRank(position.side_to_move));
   }
-  if (piece.type == PieceType::pawn || undo.captured_piece) {
+  if (piece.type == PieceType::kPawn || undo.captured_piece) {
     position.halfmove_clock = 0;
   } else {
-    Increment(position.halfmove_clock);
+    IncrementMoveCounter(position.halfmove_clock);
   }
-  if (piece.colour == Colour::black) {
-    Increment(position.fullmove_number);
+  if (piece.colour == Colour::kBlack) {
+    IncrementMoveCounter(position.fullmove_number);
   }
 }
 
 // The caller has already checked how the pieces move.
-std::optional<UndoState> TryCandidate(Position& position, Move move) {
+std::optional<UndoState> TryPseudoLegalMove(Position& position, Move move) {
   const Colour mover = position.side_to_move;
   const Colour opponent = Opposite(mover);
   if (move.type() == MoveType::kCastling) {
     // The king crosses the square the rook ends up on. If the king blocks
     // a ray to that square, it's already in check on its starting square.
-    const Square transit = RookMove(mover, move).to;
+    const Square transit_square = RookMove(mover, move).to;
     if (position.IsSquareAttacked(move.from(), opponent) ||
-        position.IsSquareAttacked(transit, opponent)) {
+        position.IsSquareAttacked(transit_square, opponent)) {
       return std::nullopt;
     }
   }
@@ -131,8 +131,8 @@ std::optional<UndoState> TryCandidate(Position& position, Move move) {
 }
 
 bool HasBothKings(const Position& position) {
-  return position.king_square(Colour::white) &&
-         position.king_square(Colour::black);
+  return position.king_square(Colour::kWhite) &&
+         position.king_square(Colour::kBlack);
 }
 
 }  // namespace
@@ -141,7 +141,7 @@ std::optional<UndoState> MakeMove(Position& position, Move move) {
   if (!HasBothKings(position) || !IsPseudoLegal(position, move)) {
     return std::nullopt;
   }
-  return TryCandidate(position, move);
+  return TryPseudoLegalMove(position, move);
 }
 
 bool IsLegal(const Position& position, Move move) {
@@ -157,7 +157,7 @@ void GenerateLegalMoves(const Position& position, std::vector<Move>& moves) {
   GeneratePseudoLegalMoves(position, moves);
   Position working = position;
   std::erase_if(moves, [&working](Move move) {
-    const auto undo = TryCandidate(working, move);
+    const auto undo = TryPseudoLegalMove(working, move);
     if (!undo) {
       return true;
     }
