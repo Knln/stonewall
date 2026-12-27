@@ -4,6 +4,9 @@
 #include <initializer_list>
 #include <span>
 
+#include "chess_piece.hpp"
+#include "chess_square.hpp"
+
 namespace stonewall {
 namespace {
 

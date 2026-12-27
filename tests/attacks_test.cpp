@@ -4,6 +4,9 @@
 #include <iostream>
 #include <string_view>
 
+#include "chess_piece.hpp"
+#include "chess_square.hpp"
+
 namespace {
 
 using stonewall::Bitboard;

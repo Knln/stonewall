@@ -1,7 +1,11 @@
 #include "chess_position.hpp"
 
+#include <initializer_list>
 #include <iostream>
 #include <string_view>
+
+#include "chess_piece.hpp"
+#include "chess_square.hpp"
 
 using stonewall::Colour;
 using stonewall::Position;
@@ -23,7 +27,8 @@ int main() {
   const auto sparse = Position::FromFen("r3k3/8/8/8/8/8/8/4K2R w Kq - 12 37");
   if (!sparse || sparse->occupancy(Colour::kWhite) != 0x90 ||
       sparse->occupancy(Colour::kBlack) != (0x11ULL << 56) ||
-      sparse->side_to_move != Colour::kWhite || sparse->en_passant_square ||
+      sparse->side_to_move != Colour::kWhite ||
+      sparse->en_passant_target_square ||
       !sparse->castling_rights.white_kingside ||
       sparse->castling_rights.white_queenside ||
       sparse->castling_rights.black_kingside ||
@@ -35,7 +40,7 @@ int main() {
 
   const auto after_e4 = Position::FromFen("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 23");
   if (!after_e4 || after_e4->side_to_move != Colour::kBlack ||
-      after_e4->en_passant_square != Square::FromAlgebraic("e3") ||
+      after_e4->en_passant_target_square != Square::FromAlgebraic("e3") ||
       after_e4->castling_rights.white_kingside ||
       after_e4->castling_rights.white_queenside ||
       after_e4->castling_rights.black_kingside ||
@@ -45,7 +50,8 @@ int main() {
   }
 
   const auto after_d5 = Position::FromFen("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 2");
-  if (!after_d5 || after_d5->en_passant_square != Square::FromAlgebraic("d6")) {
+  if (!after_d5 ||
+      after_d5->en_passant_target_square != Square::FromAlgebraic("d6")) {
     std::cerr << "Lost en passant target without an adjacent pawn\n";
     return 1;
   }

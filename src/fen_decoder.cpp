@@ -7,6 +7,9 @@
 #include <string_view>
 #include <system_error>
 
+#include "chess_piece.hpp"
+#include "chess_square.hpp"
+
 namespace stonewall {
 namespace {
 
@@ -114,10 +117,11 @@ std::optional<Position> Position::FromFen(std::string_view fen) {
 
   // FEN records the target even if we have no pawn that can take.
   if (en_passant_target != "-") {
-    position.en_passant_square = Square::FromAlgebraic(en_passant_target);
+    position.en_passant_target_square =
+        Square::FromAlgebraic(en_passant_target);
     const int target_rank = EnPassantTargetRank(position.side_to_move);
-    if (!position.en_passant_square ||
-        position.en_passant_square->rank() != target_rank) {
+    if (!position.en_passant_target_square ||
+        position.en_passant_target_square->rank() != target_rank) {
       return std::nullopt;
     }
   }

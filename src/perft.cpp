@@ -1,9 +1,15 @@
-#include "perft.h"
+#include "perft.hpp"
 
+#include <cstdint>
+#include <expected>
 #include <limits>
+#include <string>
+#include <vector>
 
-#include "move_generation.h"
-#include "move_play.h"
+#include "chess_move.hpp"
+#include "chess_position.hpp"
+#include "move_generation.hpp"
+#include "move_play.hpp"
 
 namespace stonewall {
 namespace {

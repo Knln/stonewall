@@ -1,4 +1,12 @@
-#include "move_generation.h"
+#include "move_generation.hpp"
+
+#include <iterator>
+#include <vector>
+
+#include "chess_move.hpp"
+#include "chess_piece.hpp"
+#include "chess_position.hpp"
+#include "chess_square.hpp"
 
 namespace stonewall {
 namespace {
@@ -32,24 +40,25 @@ Bitboard CastlingTargets(const Position& position) {
 
   const Bitboard king = position.pieces(side_to_move, PieceType::kKing);
   const Bitboard rooks = position.pieces(side_to_move, PieceType::kRook);
-  const auto back_rank = [side_to_move](char file) {
+  const auto home_square_mask = [side_to_move](char file) {
     return HomeSquare(side_to_move, file).mask();
   };
-  if (!(king & back_rank('e'))) {
+  if (!(king & home_square_mask('e'))) {
     return 0;
   }
 
   const Bitboard occupied = position.occupancy();
   Bitboard targets = 0;
-  if (has_kingside_right && (rooks & back_rank('h')) &&
-      !(occupied & (back_rank('f') | back_rank('g')))) {
-    targets |= back_rank('g');
+  if (has_kingside_right && (rooks & home_square_mask('h')) &&
+      !(occupied & (home_square_mask('f') | home_square_mask('g')))) {
+    targets |= home_square_mask('g');
   }
 
   // The king stops on c, but the rook still has to get past b.
-  if (has_queenside_right && (rooks & back_rank('a')) &&
-      !(occupied & (back_rank('b') | back_rank('c') | back_rank('d')))) {
-    targets |= back_rank('c');
+  if (has_queenside_right && (rooks & home_square_mask('a')) &&
+      !(occupied &
+        (home_square_mask('b') | home_square_mask('c') | home_square_mask('d')))) {
+    targets |= home_square_mask('c');
   }
   return targets;
 }
@@ -83,7 +92,6 @@ class MoveTargets {
                                             : MoveType::kNormal;
   }
 
-
  private:
   const Position& position_;
   const Colour side_to_move_ = position_.side_to_move;
@@ -98,6 +106,18 @@ class MoveTargets {
 };
 
 }  // namespace
+
+void Move::AppendCandidates(Square from, Square to, MoveType type,
+                            std::vector<Move>& moves) {
+  if (type != MoveType::kPromotion) {
+    moves.push_back(Move(from, to, type));
+    return;
+  }
+  for (unsigned promotion_index = 0;
+       promotion_index < std::size(kPromotionPieces); ++promotion_index) {
+    moves.push_back(Move(from, to, type, promotion_index));
+  }
+}
 
 bool IsPseudoLegal(const Position& position, Move move) {
   const auto piece = position.piece_on(move.from());
@@ -132,8 +152,8 @@ void GeneratePseudoLegalMoves(const Position& position,
 
   Bitboard castling_targets = CastlingTargets(position);
   while (castling_targets) {
-    const Square king = HomeSquare(side_to_move, 'e');
-    Move::AppendCandidates(king, PopFirstSquare(castling_targets),
+    const Square king_from = HomeSquare(side_to_move, 'e');
+    Move::AppendCandidates(king_from, PopFirstSquare(castling_targets),
                            MoveType::kCastling, moves);
   }
 }

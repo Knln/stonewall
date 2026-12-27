@@ -1,11 +1,14 @@
-#include "move_generation.h"
-#include "move_play.h"
+#include "move_generation.hpp"
 
 #include <algorithm>
 #include <initializer_list>
 #include <iostream>
 #include <string_view>
 #include <vector>
+
+#include "chess_move.hpp"
+#include "chess_position.hpp"
+#include "move_play.hpp"
 
 namespace {
 

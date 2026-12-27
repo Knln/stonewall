@@ -17,13 +17,14 @@ using Bitboard = std::uint64_t;
 class Square {
  public:
   [[nodiscard]] static constexpr std::optional<Square> FromBitIndex(
-      int index) noexcept {
-    if (index < 0 || index >= 64) {
+      int bit_index) noexcept {
+    if (bit_index < 0 || bit_index >= 64) {
       return std::nullopt;
     }
-    return Square{index};
+    return Square{bit_index};
   }
 
+  // Board loops start at zero. On the board, rank labels start at one.
   [[nodiscard]] static constexpr std::optional<Square> FromFileRank(
       int file_index, int rank_index) noexcept {
     if (file_index < 0 || file_index >= 8 || rank_index < 0 ||

@@ -1,10 +1,12 @@
-#ifndef STONEWALL_SRC_MOVE_PLAY_H_
-#define STONEWALL_SRC_MOVE_PLAY_H_
+#ifndef STONEWALL_SRC_MOVE_PLAY_HPP_
+#define STONEWALL_SRC_MOVE_PLAY_HPP_
 
 #include <optional>
 
-#include "chess_move.h"
+#include "chess_move.hpp"
+#include "chess_piece.hpp"
 #include "chess_position.hpp"
+#include "chess_square.hpp"
 
 namespace stonewall {
 
@@ -13,10 +15,11 @@ namespace stonewall {
 struct UndoState {
   Move move;
   Piece moved_piece;
+  // En passant takes the pawn beside the mover's starting square.
   Square capture_square;
   std::optional<Piece> captured_piece;
   CastlingRights castling_rights;
-  std::optional<Square> en_passant_square;
+  std::optional<Square> en_passant_target_square;
   unsigned halfmove_clock;
   unsigned fullmove_number;
 };
@@ -31,4 +34,4 @@ void UnmakeMove(Position& position, const UndoState& undo);
 
 }  // namespace stonewall
 
-#endif  // STONEWALL_SRC_MOVE_PLAY_H_
+#endif  // STONEWALL_SRC_MOVE_PLAY_HPP_

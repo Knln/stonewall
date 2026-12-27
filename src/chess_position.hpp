@@ -6,17 +6,12 @@
 #include <optional>
 #include <string_view>
 
+#include "chess_piece.hpp"
 #include "chess_square.hpp"
 
 namespace stonewall {
 
-enum class Colour { kWhite, kBlack };
-enum class PieceType { kPawn, kKnight, kBishop, kRook, kQueen, kKing };
 using PieceBitboards = std::array<Bitboard, 6>;
-
-constexpr Colour Opposite(Colour colour) {
-  return colour == Colour::kWhite ? Colour::kBlack : Colour::kWhite;
-}
 
 constexpr Square HomeSquare(Colour colour, char file) {
   const int home_rank = colour == Colour::kWhite ? 1 : 8;
@@ -31,30 +26,6 @@ constexpr int EnPassantTargetRank(Colour side_to_move) {
   return side_to_move == Colour::kWhite ? 6 : 3;
 }
 
-struct Piece {
-  Colour colour;
-  PieceType type;
-
-  [[nodiscard]] static constexpr std::string_view FenSymbols(
-      Colour piece_colour) {
-    return piece_colour == Colour::kWhite ? "PNBRQK" : "pnbrqk";
-  }
-
-  [[nodiscard]] static constexpr std::optional<Piece> FromFenSymbol(
-      char symbol) {
-    const auto piece_colour = symbol >= 'a' ? Colour::kBlack : Colour::kWhite;
-    const auto type_index = FenSymbols(piece_colour).find(symbol);
-    if (type_index == std::string_view::npos) {
-      return std::nullopt;
-    }
-    return Piece{piece_colour, static_cast<PieceType>(type_index)};
-  }
-
-  [[nodiscard]] constexpr char fen_symbol() const {
-    return FenSymbols(colour)[static_cast<unsigned>(type)];
-  }
-};
-
 struct CastlingRights {
   bool white_kingside{true};
   bool white_queenside{true};
@@ -63,7 +34,7 @@ struct CastlingRights {
 
   constexpr bool operator==(const CastlingRights&) const = default;
 
-  // A rook loses its castling right whether it moves or gets taken at home.
+  // Moving or capturing a rook on its starting square revokes that right.
   void Revoke(Piece piece, Square square) {
     const bool is_white = piece.colour == Colour::kWhite;
     bool& kingside = is_white ? white_kingside : black_kingside;
@@ -86,7 +57,7 @@ struct CastlingRights {
 struct Position {
   Colour side_to_move{Colour::kWhite};
   CastlingRights castling_rights{};
-  std::optional<Square> en_passant_square{};
+  std::optional<Square> en_passant_target_square{};
   unsigned halfmove_clock{0};
   unsigned fullmove_number{1};
 
@@ -121,23 +92,24 @@ struct Position {
     return occupancy(Colour::kWhite) | occupancy(Colour::kBlack);
   }
 
-  // A pawn still has to attack this square. The FEN alone doesn't tell us
-  // whether the pawn we'd take is actually there.
+  // The target must be empty with an opponent pawn behind it. Callers still
+  // need to check which pawns can reach it and whether taking exposes the king.
   [[nodiscard]] Bitboard EnPassantTarget() const {
-    if (!en_passant_square) {
+    if (!en_passant_target_square) {
       return 0;
     }
-    const bool is_white = side_to_move == Colour::kWhite;
-    const Square target = *en_passant_square;
+    const bool white_to_move = side_to_move == Colour::kWhite;
+    const Square target = *en_passant_target_square;
+    const Bitboard target_mask = target.mask();
     if (target.rank() != EnPassantTargetRank(side_to_move) ||
-        (target.mask() & occupancy())) {
+        (target_mask & occupancy())) {
       return 0;
     }
     const Colour opponent = Opposite(side_to_move);
-    const Bitboard enemy_pawns = pieces(opponent, PieceType::kPawn);
+    const Bitboard opponent_pawns = pieces(opponent, PieceType::kPawn);
     const Bitboard captured_pawn_mask =
-        is_white ? target.mask() >> 8 : target.mask() << 8;
-    return (enemy_pawns & captured_pawn_mask) ? target.mask() : 0;
+        white_to_move ? target_mask >> 8 : target_mask << 8;
+    return (opponent_pawns & captured_pawn_mask) ? target_mask : 0;
   }
 
   // A king can't move onto a defended square, even if the defender is pinned.
@@ -201,7 +173,8 @@ struct Position {
     }
   };
 
-  // PieceType order. Bit 0 is a1 and bit 63 is h8.
+  // Start with White on ranks 1 and 2 and Black on ranks 7 and 8, in PieceType
+  // order for each side.
   std::array<ColourBitboards, 2> bitboards_by_colour_{
       ColourBitboards{{0xff00, 0x42, 0x24, 0x81, 0x08, 0x10}},
       ColourBitboards{{0xffULL << 48, 0x42ULL << 56, 0x24ULL << 56,

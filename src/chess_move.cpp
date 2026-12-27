@@ -1,6 +1,19 @@
-#include "chess_move.h"
+#include "chess_move.hpp"
+
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "chess_piece.hpp"
+#include "chess_position.hpp"
+#include "chess_square.hpp"
 
 namespace stonewall {
+namespace {
+
+constexpr std::string_view kPromotionSymbols = "nbrq";
+
+}  // namespace
 
 std::optional<Move> Move::FromUci(std::string_view uci,
                                   const Position& position) {
@@ -20,9 +33,10 @@ std::optional<Move> Move::FromUci(std::string_view uci,
     return std::nullopt;
   }
 
-  const auto target = position.piece_on(*to);
-  if (target &&
-      (target->colour == piece->colour || target->type == PieceType::kKing)) {
+  const auto destination_piece = position.piece_on(*to);
+  if (destination_piece &&
+      (destination_piece->colour == piece->colour ||
+       destination_piece->type == PieceType::kKing)) {
     return std::nullopt;
   }
 
@@ -40,8 +54,8 @@ std::optional<Move> Move::FromUci(std::string_view uci,
 
     // Pawn attacks only cover the diagonals. A quiet promotion goes straight.
     const bool valid_destination =
-        target ? (position.AttacksFrom(*from) & to->mask()) != 0
-               : from->file() == to->file();
+        destination_piece ? (position.AttacksFrom(*from) & to->mask()) != 0
+                          : from->file() == to->file();
     if (!valid_destination) {
       return std::nullopt;
     }
@@ -61,7 +75,7 @@ std::optional<Move> Move::FromUci(std::string_view uci,
     return Move(*from, *to, MoveType::kCastling);
   }
 
-  if (piece->type == PieceType::kPawn && !target &&
+  if (piece->type == PieceType::kPawn && !destination_piece &&
       from->file() != to->file()) {
     if (!(position.EnPassantTarget() & to->mask() &
           position.AttacksFrom(*from))) {

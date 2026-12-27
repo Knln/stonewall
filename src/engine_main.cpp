@@ -6,11 +6,13 @@
 #include <system_error>
 #include <vector>
 
-#include "chess_move.h"
+#include "chess_move.hpp"
+#include "chess_piece.hpp"
 #include "chess_position.hpp"
-#include "move_generation.h"
-#include "move_play.h"
-#include "perft.h"
+#include "chess_square.hpp"
+#include "move_generation.hpp"
+#include "move_play.hpp"
+#include "perft.hpp"
 
 namespace {
 

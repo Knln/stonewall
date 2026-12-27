@@ -1,12 +1,20 @@
 import React, { useState } from 'react'
 import { Piece } from './Piece'
 
+export type DrawClaimReason = 'threefold-repetition' | 'fifty-move'
+
+export type Outcome = 'ongoing' | 'checkmate' | 'stalemate' | 'dead-position' |
+  'fivefold-repetition' | 'seventy-five-move' | DrawClaimReason
+
 export type Position = {
   board: string
   moves: string[]
   check: boolean
   best: string
   score: number
+  outcome: Outcome
+  drawClaim: {reason: DrawClaimReason, move: string | null} | null
+  bestClaimsDraw: boolean
 }
 
 const files = 'abcdefgh'
@@ -89,7 +97,7 @@ export function Board({ position, flipped, last, hint, disabled, play }: Props) 
     {order.map((square, i) => {
       const symbol = position.board[squares.indexOf(square)]
       const occupied = symbol !== '.'
-      const target = selected && position.moves.some(m => m.startsWith(selected + square))
+      const target = !disabled && selected && position.moves.some(m => m.startsWith(selected + square))
       const active = selected === square || last?.slice(0, 2) === square || last?.slice(2, 4) === square
       const colour = symbol === symbol.toLowerCase() ? 'Black' : 'White'
       const label = occupied ? colour + ' ' + names[symbol.toLowerCase()] : 'empty'
@@ -120,7 +128,7 @@ export function Board({ position, flipped, last, hint, disabled, play }: Props) 
       {hint && !selected && position.best && arrow(position.best, '#1679f5')}
       {arrows.map(m => arrow(m, '#ef8c19'))}
     </svg>
-    {promotionChoices.length > 0 && <div className="promotion" onClick={() => setPromotionChoices([])}>
+    {!disabled && promotionChoices.length > 0 && <div className="promotion" onClick={() => setPromotionChoices([])}>
       {promotionChoices.map(m => <button key={m} aria-label={'Promote to ' + names[m[4]]} onClick={() => play(m)}>
         <Piece symbol={m[3] === '8' ? m[4].toUpperCase() : m[4]} />
       </button>)}

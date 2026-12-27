@@ -1,5 +1,5 @@
-#ifndef STONEWALL_SRC_CHESS_MOVE_H_
-#define STONEWALL_SRC_CHESS_MOVE_H_
+#ifndef STONEWALL_SRC_CHESS_MOVE_HPP_
+#define STONEWALL_SRC_CHESS_MOVE_HPP_
 
 #include <cstdint>
 #include <optional>
@@ -7,10 +7,12 @@
 #include <string_view>
 #include <vector>
 
-#include "chess_position.hpp"
+#include "chess_piece.hpp"
 #include "chess_square.hpp"
 
 namespace stonewall {
+
+struct Position;
 
 // An ordinary capture fits in kNormal. The board already tells us what's
 // on the destination square. En passant takes a pawn on a different square.
@@ -25,15 +27,15 @@ class Move {
   [[nodiscard]] std::string ToUci() const;
 
   [[nodiscard]] constexpr Square from() const {
-    return DecodeSquare(bits_);
+    return DecodeSquare(packed_move_);
   }
 
   [[nodiscard]] constexpr Square to() const {
-    return DecodeSquare(bits_ >> kToShift);
+    return DecodeSquare(packed_move_ >> kDestinationShift);
   }
 
   [[nodiscard]] constexpr MoveType type() const {
-    return static_cast<MoveType>(bits_ >> kTypeShift);
+    return static_cast<MoveType>(packed_move_ >> kMoveTypeShift);
   }
 
   [[nodiscard]] constexpr std::optional<PieceType> promotion() const {
@@ -50,48 +52,39 @@ class Move {
   friend void GeneratePseudoLegalMoves(const Position&, std::vector<Move>&);
 
   static void AppendCandidates(Square from, Square to, MoveType type,
-                               std::vector<Move>& moves) {
-    if (type != MoveType::kPromotion) {
-      moves.push_back(Move(from, to, type));
-      return;
-    }
-    for (unsigned index = 0; index < kPromotionSymbols.size(); ++index) {
-      moves.push_back(Move(from, to, type, index));
-    }
-  }
+                               std::vector<Move>& moves);
 
   // We only need six bits per square. That leaves four bits for the
   // promotion piece and move type whilst keeping each move to two bytes.
-  static constexpr int kToShift = 6;
+  static constexpr int kDestinationShift = 6;
   static constexpr int kPromotionShift = 12;
-  static constexpr int kTypeShift = 14;
+  static constexpr int kMoveTypeShift = 14;
 
-  // Keep these in the same order. We only store the two-bit index.
+  // Keep these in UCI symbol order (nbrq). We only store the two-bit index.
   static constexpr PieceType kPromotionPieces[] = {
       PieceType::kKnight, PieceType::kBishop, PieceType::kRook,
       PieceType::kQueen};
-  static constexpr std::string_view kPromotionSymbols = "nbrq";
 
   constexpr Move(Square from, Square to, MoveType type,
                  unsigned promotion_index = 0)
-      : bits_(static_cast<std::uint16_t>(
-            from.bit_index() | (to.bit_index() << kToShift) |
+      : packed_move_(static_cast<std::uint16_t>(
+            from.bit_index() | (to.bit_index() << kDestinationShift) |
             (promotion_index << kPromotionShift) |
-            (static_cast<unsigned>(type) << kTypeShift))) {}
+            (static_cast<unsigned>(type) << kMoveTypeShift))) {}
 
   static constexpr Square DecodeSquare(int bits) {
     return *Square::FromBitIndex(bits & 63);
   }
 
   constexpr unsigned PromotionIndex() const {
-    return (bits_ >> kPromotionShift) & 3u;
+    return (packed_move_ >> kPromotionShift) & 3u;
   }
 
-  std::uint16_t bits_;
+  std::uint16_t packed_move_;
 };
 
 static_assert(sizeof(Move) == sizeof(std::uint16_t));
 
 }  // namespace stonewall
 
-#endif  // STONEWALL_SRC_CHESS_MOVE_H_
+#endif  // STONEWALL_SRC_CHESS_MOVE_HPP_

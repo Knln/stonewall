@@ -1,10 +1,17 @@
-#include "search.h"
+#include "search.hpp"
 
 #include <cstdlib>
+#include <initializer_list>
+#include <optional>
 #include <vector>
 
-#include "move_generation.h"
-#include "move_play.h"
+#include "chess_move.hpp"
+#include "chess_piece.hpp"
+#include "chess_position.hpp"
+#include "chess_square.hpp"
+#include "game_history.hpp"
+#include "move_generation.hpp"
+#include "move_play.hpp"
 
 namespace stonewall {
 namespace {
@@ -45,30 +52,33 @@ int Evaluate(const Position& position) {
 
 }  // namespace
 
-bool InCheck(const Position& position) {
-  const Colour mover = position.side_to_move;
-  const auto king = position.king_square(mover);
-  return king && position.IsSquareAttacked(*king, Opposite(mover));
-}
-
-Analysis Search(Position& position, unsigned depth) {
+Analysis Search(Position& position, GameHistory& history, unsigned depth) {
   std::vector<Move> legal_moves;
   GenerateLegalMoves(position, legal_moves);
-  if (legal_moves.empty()) {
-    return {InCheck(position) ? -kMateScore : 0, std::nullopt};
+  const GameOutcome outcome = history.Outcome(position, legal_moves);
+  if (outcome != GameOutcome::kOngoing) {
+    return {outcome == GameOutcome::kCheckmate ? -kMateScore : 0, std::nullopt,
+            outcome, std::nullopt};
   }
+  const auto draw_claim = history.Claim(position, legal_moves);
   if (depth == 0) {
-    return {Evaluate(position), std::nullopt};
+    const int score = Evaluate(position);
+    return {draw_claim && score < 0 ? 0 : score, std::nullopt, outcome,
+            draw_claim};
   }
 
-  Analysis best{-kInfiniteScore, std::nullopt};
+  Analysis best{draw_claim ? 0 : -kInfiniteScore, std::nullopt, outcome,
+                draw_claim};
   for (const Move move : legal_moves) {
     const auto undo = MakeMove(position, move).value();
+    history.Push(position);
     // The reply is scored from our opponent's side of the board.
-    const int score = -Search(position, depth - 1).score;
+    const int score = -Search(position, history, depth - 1).score;
+    history.Pop();
     UnmakeMove(position, undo);
     if (score > best.score) {
-      best = {score, move};
+      best.score = score;
+      best.best_move = move;
     }
   }
   return best;

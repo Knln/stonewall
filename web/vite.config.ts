@@ -12,7 +12,9 @@ export default defineConfig({
       server.middlewares.use('/analyse', (request, response) => {
         const query = new URL(request.url ?? '/', 'http://localhost').searchParams
         const moves = query.getAll('move')
+        const claims = query.getAll('claim')
         if (request.method !== 'GET' || moves.length > 1024 ||
+            claims.length > 1 || (claims.length === 1 && claims[0] !== '1') ||
             moves.some(move => !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))) {
           response.writeHead(400).end()
           return
@@ -20,7 +22,8 @@ export default defineConfig({
 
         // Each request replays its own line. Going back a move or opening a
         // second tab can't change the position another search is using.
-        const search = execFile(engine, moves, { timeout: 5000 }, (error, output) => {
+        const args = claims.length ? [...moves, '--claim-draw'] : moves
+        const search = execFile(engine, args, { timeout: 5000 }, (error, output) => {
           if (response.destroyed) return
           if (error) {
             response.writeHead(error.code === 1 ? 400 : 500).end()

@@ -1,12 +1,13 @@
-#ifndef STONEWALL_SRC_MOVE_GENERATION_H_
-#define STONEWALL_SRC_MOVE_GENERATION_H_
+#ifndef STONEWALL_SRC_MOVE_GENERATION_HPP_
+#define STONEWALL_SRC_MOVE_GENERATION_HPP_
 
 #include <vector>
 
-#include "chess_move.h"
-#include "chess_position.hpp"
+#include "chess_move.hpp"
 
 namespace stonewall {
+
+struct Position;
 
 // A move parsed from UCI or saved from another position can have the
 // right coordinates but the wrong move type.
@@ -23,4 +24,4 @@ void GenerateLegalMoves(const Position& position, std::vector<Move>& moves);
 
 }  // namespace stonewall
 
-#endif  // STONEWALL_SRC_MOVE_GENERATION_H_
+#endif  // STONEWALL_SRC_MOVE_GENERATION_HPP_

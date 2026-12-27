@@ -46,11 +46,13 @@ endif()
 
 add_library(stonewall_position STATIC
     src/attack_generation.cpp
-    src/chess_move.cc
+    src/chess_move.cpp
+    src/dead_position.cpp
     src/fen_decoder.cpp
-    src/move_generation.cc
-    src/perft.cc
-    src/move_play.cc)
+    src/game_history.cpp
+    src/move_generation.cpp
+    src/perft.cpp
+    src/move_play.cpp)
 target_link_libraries(stonewall_position PUBLIC stonewall_options)
 target_include_directories(stonewall_position PUBLIC src)
 
@@ -60,22 +62,23 @@ target_compile_definitions(stonewall PRIVATE STONEWALL_VERSION="${PROJECT_VERSIO
 
 include(CTest)
 if(BUILD_TESTING)
-    function(add_stonewall_test name extension)
-        add_executable(${name}_test tests/${name}_test.${extension})
+    function(add_stonewall_test name)
+        add_executable(${name}_test tests/${name}_test.cpp)
         target_link_libraries(${name}_test PRIVATE stonewall_position)
         add_test(NAME ${name} COMMAND ${name}_test)
         set_tests_properties(${name} PROPERTIES TIMEOUT 30)
     endfunction()
 
-    add_stonewall_test(square cpp)
-    add_stonewall_test(position cpp)
-    add_stonewall_test(fen cpp)
-    add_stonewall_test(attacks cpp)
-    add_stonewall_test(move cc)
-    add_stonewall_test(move_generation cc)
-    add_stonewall_test(make_move cc)
-    add_stonewall_test(legal_moves cc)
-    add_stonewall_test(perft cc)
+    add_stonewall_test(square)
+    add_stonewall_test(position)
+    add_stonewall_test(fen)
+    add_stonewall_test(game_history)
+    add_stonewall_test(attacks)
+    add_stonewall_test(move)
+    add_stonewall_test(move_generation)
+    add_stonewall_test(make_move)
+    add_stonewall_test(legal_moves)
+    add_stonewall_test(perft)
     # Depth five makes and undoes nearly five million moves, even under ASan.
     set_tests_properties(perft PROPERTIES TIMEOUT 120)
     add_test(NAME board COMMAND ${CMAKE_COMMAND}
@@ -84,6 +87,6 @@ if(BUILD_TESTING)
 endif()
 
 add_executable(stonewall_analysis EXCLUDE_FROM_ALL
-    src/board_analysis.cc
-    src/search.cc)
+    src/board_analysis.cpp
+    src/search.cpp)
 target_link_libraries(stonewall_analysis PRIVATE stonewall_position)

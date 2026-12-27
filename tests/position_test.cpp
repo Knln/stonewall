@@ -1,10 +1,14 @@
 #include "chess_position.hpp"
 
 #include <bit>
+#include <initializer_list>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "chess_piece.hpp"
+#include "chess_square.hpp"
 
 using stonewall::Bitboard;
 using stonewall::Colour;
@@ -54,7 +58,7 @@ int main() {
   const auto& rights = start.castling_rights;
   if (start.side_to_move != Colour::kWhite || !rights.white_kingside ||
       !rights.white_queenside || !rights.black_kingside ||
-      !rights.black_queenside || start.en_passant_square ||
+      !rights.black_queenside || start.en_passant_target_square ||
       start.halfmove_clock != 0 || start.fullmove_number != 1) {
     std::cerr << "Wrong starting position metadata\n";
     return 1;

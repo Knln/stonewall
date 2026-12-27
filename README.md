@@ -54,6 +54,10 @@ Open the local URL Vite prints. The command builds `stonewall_analysis` in
 - Right-drag to draw an arrow. Click a square to clear the arrows.
 - Use the left and right keys to review moves. Playing from an earlier position in analysis replaces the rest of the line.
 - **Play engine** starts a game as White or Black. Use **Analyse this game** to take over both sides.
+- **Claim draw** appears when you can claim threefold repetition or the 50-move rule.
 
-The opponent looks two plies ahead. Positive scores favour White. It recognises
-mate and stalemate. Repetition, move-count draws and dead positions are still to come.
+The opponent looks two plies ahead. Positive scores favour White. The board and
+engine recognise mate, stalemate, fivefold repetition and the 75-move rule.
+The board also detects insufficient material, positions where every reply
+leaves insufficient material and locked pawn endings where neither king can
+reach a capture.

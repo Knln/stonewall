@@ -1,10 +1,11 @@
+#include "perft.hpp"
+
 #include <cstdint>
 #include <initializer_list>
 #include <iostream>
 #include <string_view>
 
 #include "chess_position.hpp"
-#include "perft.h"
 
 namespace {
 

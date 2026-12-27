@@ -1,15 +1,16 @@
-#ifndef STONEWALL_SRC_PERFT_H_
-#define STONEWALL_SRC_PERFT_H_
+#ifndef STONEWALL_SRC_PERFT_HPP_
+#define STONEWALL_SRC_PERFT_HPP_
 
 #include <cstdint>
 #include <expected>
 #include <string>
 #include <vector>
 
-#include "chess_move.h"
-#include "chess_position.hpp"
+#include "chess_move.hpp"
 
 namespace stonewall {
+
+struct Position;
 
 struct PerftBranch {
   Move move;
@@ -24,8 +25,8 @@ struct PerftResult {
 // Count legal sequences of exactly depth plies, grouped by first move.
 // At depth zero the position itself counts once, even in checkmate.
 [[nodiscard]] std::expected<PerftResult, std::string> Perft(Position position,
-                                                            unsigned depth);
+                                                          unsigned depth);
 
 }  // namespace stonewall
 
-#endif  // STONEWALL_SRC_PERFT_H_
+#endif  // STONEWALL_SRC_PERFT_HPP_

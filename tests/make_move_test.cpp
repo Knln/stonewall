@@ -1,4 +1,4 @@
-#include "move_play.h"
+#include "move_play.hpp"
 
 #include <initializer_list>
 #include <iostream>
@@ -6,7 +6,8 @@
 #include <string_view>
 #include <vector>
 
-#include "chess_move.h"
+#include "chess_move.hpp"
+#include "chess_piece.hpp"
 #include "chess_position.hpp"
 
 namespace {

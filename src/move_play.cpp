@@ -1,9 +1,15 @@
-#include "move_play.h"
+#include "move_play.hpp"
 
 #include <cstdlib>
 #include <limits>
+#include <optional>
+#include <vector>
 
-#include "move_generation.h"
+#include "chess_move.hpp"
+#include "chess_piece.hpp"
+#include "chess_position.hpp"
+#include "chess_square.hpp"
+#include "move_generation.hpp"
 
 namespace stonewall {
 namespace {
@@ -36,7 +42,7 @@ void UnmakeMove(Position& position, const UndoState& undo) {
   }
   position.side_to_move = colour;
   position.castling_rights = undo.castling_rights;
-  position.en_passant_square = undo.en_passant_square;
+  position.en_passant_target_square = undo.en_passant_target_square;
   position.halfmove_clock = undo.halfmove_clock;
   position.fullmove_number = undo.fullmove_number;
 }
@@ -78,10 +84,10 @@ void ApplyMove(Position& position, const UndoState& undo) {
   position.set_piece(move.to(), Piece{piece.colour, piece_type_after_move});
 
   position.side_to_move = Opposite(piece.colour);
-  position.en_passant_square.reset();
+  position.en_passant_target_square.reset();
   if (piece.type == PieceType::kPawn &&
       std::abs(move.to().rank() - move.from().rank()) == 2) {
-    position.en_passant_square = Square::FromCoordinates(
+    position.en_passant_target_square = Square::FromCoordinates(
         move.from().file(), EnPassantTargetRank(position.side_to_move));
   }
   if (piece.type == PieceType::kPawn || undo.captured_piece) {
@@ -96,12 +102,12 @@ void ApplyMove(Position& position, const UndoState& undo) {
 
 // The caller has already checked how the pieces move.
 std::optional<UndoState> TryPseudoLegalMove(Position& position, Move move) {
-  const Colour mover = position.side_to_move;
-  const Colour opponent = Opposite(mover);
+  const Colour moving_side = position.side_to_move;
+  const Colour opponent = Opposite(moving_side);
   if (move.type() == MoveType::kCastling) {
     // The king crosses the square the rook ends up on. If the king blocks
     // a ray to that square, it's already in check on its starting square.
-    const Square transit_square = RookMove(mover, move).to;
+    const Square transit_square = RookMove(moving_side, move).to;
     if (position.IsSquareAttacked(move.from(), opponent) ||
         position.IsSquareAttacked(transit_square, opponent)) {
       return std::nullopt;
@@ -115,7 +121,7 @@ std::optional<UndoState> TryPseudoLegalMove(Position& position, Move move) {
       .capture_square = capture_square,
       .captured_piece = position.piece_on(capture_square),
       .castling_rights = position.castling_rights,
-      .en_passant_square = position.en_passant_square,
+      .en_passant_target_square = position.en_passant_target_square,
       .halfmove_clock = position.halfmove_clock,
       .fullmove_number = position.fullmove_number,
   };
@@ -123,7 +129,7 @@ std::optional<UndoState> TryPseudoLegalMove(Position& position, Move move) {
 
   // An en passant capture can open a rook's line through both pawns.
   // Check the king once all the pieces are in their new squares.
-  if (position.IsSquareAttacked(*position.king_square(mover), opponent)) {
+  if (position.IsSquareAttacked(*position.king_square(moving_side), opponent)) {
     UnmakeMove(position, undo);
     return std::nullopt;
   }

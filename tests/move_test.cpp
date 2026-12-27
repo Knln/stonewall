@@ -1,8 +1,13 @@
-#include "chess_move.h"
+#include "chess_move.hpp"
 
+#include <initializer_list>
 #include <iostream>
 #include <optional>
 #include <string_view>
+
+#include "chess_piece.hpp"
+#include "chess_position.hpp"
+#include "chess_square.hpp"
 
 namespace {
 
@@ -51,7 +56,7 @@ int main() {
   auto missing_pawn = white_en_passant;
   missing_pawn.set_piece(*stonewall::Square::FromAlgebraic("d5"), std::nullopt);
   auto expired = white_en_passant;
-  expired.en_passant_square.reset();
+  expired.en_passant_target_square.reset();
   if (Move::FromUci("e5d6", missing_pawn) || Move::FromUci("e5d6", expired)) {
     std::cerr << "Accepted invalid en passant capture\n";
     return 1;
