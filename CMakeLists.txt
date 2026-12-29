@@ -45,48 +45,54 @@ if(STONEWALL_ENABLE_ASAN OR STONEWALL_ENABLE_UBSAN)
 endif()
 
 add_library(stonewall_position STATIC
-    src/attack_generation.cpp
-    src/chess_move.cpp
-    src/dead_position.cpp
-    src/fen_decoder.cpp
-    src/game_history.cpp
-    src/move_generation.cpp
-    src/perft.cpp
-    src/move_play.cpp)
+    src/position/attack_generation.cpp
+    src/position/chess_move.cpp
+    src/position/fen_decoder.cpp)
 target_link_libraries(stonewall_position PUBLIC stonewall_options)
 target_include_directories(stonewall_position PUBLIC src)
 
-add_executable(stonewall src/engine_main.cpp)
-target_link_libraries(stonewall PRIVATE stonewall_position)
+add_library(stonewall_rules STATIC
+    src/rules/dead_position.cpp
+    src/rules/game_history.cpp
+    src/rules/move_generation.cpp
+    src/rules/move_play.cpp)
+target_link_libraries(stonewall_rules PUBLIC stonewall_position)
+
+add_library(stonewall_tools STATIC src/tools/perft.cpp)
+target_link_libraries(stonewall_tools PUBLIC stonewall_rules)
+
+add_library(stonewall_search STATIC EXCLUDE_FROM_ALL src/search/search.cpp)
+target_link_libraries(stonewall_search PUBLIC stonewall_rules)
+
+add_executable(stonewall src/app/engine_main.cpp)
+target_link_libraries(stonewall PRIVATE stonewall_tools)
 target_compile_definitions(stonewall PRIVATE STONEWALL_VERSION="${PROJECT_VERSION}")
+
+add_executable(stonewall_analysis EXCLUDE_FROM_ALL src/app/board_analysis.cpp)
+target_link_libraries(stonewall_analysis PRIVATE stonewall_search)
 
 include(CTest)
 if(BUILD_TESTING)
-    function(add_stonewall_test name)
-        add_executable(${name}_test tests/${name}_test.cpp)
-        target_link_libraries(${name}_test PRIVATE stonewall_position)
+    function(add_stonewall_test module name)
+        add_executable(${name}_test tests/${module}/${name}_test.cpp)
+        target_link_libraries(${name}_test PRIVATE stonewall_${module})
         add_test(NAME ${name} COMMAND ${name}_test)
         set_tests_properties(${name} PROPERTIES TIMEOUT 30)
     endfunction()
 
-    add_stonewall_test(square)
-    add_stonewall_test(position)
-    add_stonewall_test(fen)
-    add_stonewall_test(game_history)
-    add_stonewall_test(attacks)
-    add_stonewall_test(move)
-    add_stonewall_test(move_generation)
-    add_stonewall_test(make_move)
-    add_stonewall_test(legal_moves)
-    add_stonewall_test(perft)
+    add_stonewall_test(position square)
+    add_stonewall_test(position position)
+    add_stonewall_test(position fen)
+    add_stonewall_test(position attacks)
+    add_stonewall_test(position move)
+    add_stonewall_test(rules game_history)
+    add_stonewall_test(rules move_generation)
+    add_stonewall_test(rules make_move)
+    add_stonewall_test(rules legal_moves)
+    add_stonewall_test(tools perft)
     # Depth five makes and undoes nearly five million moves, even under ASan.
     set_tests_properties(perft PROPERTIES TIMEOUT 120)
     add_test(NAME board COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:stonewall> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/board.cmake)
+        -DPROGRAM=$<TARGET_FILE:stonewall> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/app/board.cmake)
     set_tests_properties(board PROPERTIES TIMEOUT 30)
 endif()
-
-add_executable(stonewall_analysis EXCLUDE_FROM_ALL
-    src/board_analysis.cpp
-    src/search.cpp)
-target_link_libraries(stonewall_analysis PRIVATE stonewall_position)
