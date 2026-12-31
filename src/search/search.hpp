@@ -11,17 +11,18 @@ namespace stonewall {
 struct Position;
 
 struct Analysis {
-  // Centipawns for the side to move.
+  // Positive scores favour the side to move. Mate is +30000 or -30000.
   int score;
-  // A search at positive depth can return no move if the game ends or we claim.
+  // No move at depth zero, after the game ends or when we take a draw.
   std::optional<Move> best_move;
   GameOutcome outcome;
   // A claim can be available even when we find a better move.
   std::optional<DrawClaim> draw_claim;
 };
 
-// The history must include this position. Search restores both before returning.
-[[nodiscard]] Analysis Search(Position& position, GameHistory& history,
+// History includes the current position. Copy both once so we can search
+// the same game on two threads without playing moves on each other's boards.
+[[nodiscard]] Analysis Search(Position position, GameHistory history,
                               unsigned depth);
 
 }  // namespace stonewall

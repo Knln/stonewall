@@ -56,8 +56,9 @@ Open the local URL Vite prints. The command builds `stonewall_analysis` in
 - **Play engine** starts a game as White or Black. Use **Analyse this game** to take over both sides.
 - **Claim draw** appears when you can claim threefold repetition or the 50-move rule.
 
-The opponent looks two plies ahead. Positive scores favour White. The board and
+The opponent looks five plies ahead and uses PeSTO to score the resulting
+positions. Positive scores on the board favour White. The board and
 engine recognise mate, stalemate, fivefold repetition and the 75-move rule.
-The board also detects insufficient material, positions where every reply
-leaves insufficient material and locked pawn endings where neither king can
-reach a capture.
+We also recognise insufficient material and locked pawn endings where neither
+king can reach a capture. If every legal move is a capture that leaves one of
+those endings, the game is already drawn. We can still miss other dead positions.

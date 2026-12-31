@@ -11,7 +11,8 @@
 namespace stonewall {
 namespace {
 
-Bitboard PawnPushes(Square from, bool is_white, Bitboard occupied) {
+Bitboard PawnPushes(Square from, Colour side_to_move, Bitboard occupied) {
+  const bool is_white = side_to_move == Colour::kWhite;
   const Bitboard single_push = is_white ? from.mask() << 8 : from.mask() >> 8;
   if (single_push & occupied) {
     return 0;
@@ -48,23 +49,24 @@ Bitboard CastlingTargets(const Position& position) {
   }
 
   const Bitboard occupied = position.occupancy();
+  const Bitboard kingside_path = home_square_mask('f') | home_square_mask('g');
+  // The king stops on c, but the rook still has to get past b.
+  const Bitboard queenside_path =
+      home_square_mask('b') | home_square_mask('c') | home_square_mask('d');
+
   Bitboard targets = 0;
   if (has_kingside_right && (rooks & home_square_mask('h')) &&
-      !(occupied & (home_square_mask('f') | home_square_mask('g')))) {
+      !(occupied & kingside_path)) {
     targets |= home_square_mask('g');
   }
-
-  // The king stops on c, but the rook still has to get past b.
   if (has_queenside_right && (rooks & home_square_mask('a')) &&
-      !(occupied &
-        (home_square_mask('b') | home_square_mask('c') | home_square_mask('d')))) {
+      !(occupied & queenside_path)) {
     targets |= home_square_mask('c');
   }
   return targets;
 }
 
-// These masks are the same for every piece on this turn. Keep them here
-// so checking one move and listing all moves use the same rules.
+// Checking one move and generating all moves must agree on the target squares.
 class MoveTargets {
  public:
   explicit MoveTargets(const Position& position) : position_(position) {}
@@ -72,12 +74,11 @@ class MoveTargets {
   Bitboard From(Square from) const {
     const Bitboard attacks = position_.AttacksFrom(from);
     if (!(pawns_ & from.mask())) {
-      return attacks & destinations_;
+      return attacks & non_pawn_targets_;
     }
-    const Bitboard captures =
-        attacks & (capturable_pieces_ | en_passant_target_);
-    const Bitboard pushes = PawnPushes(from, side_to_move_ == Colour::kWhite,
-                                       position_.occupancy());
+    const Bitboard captures = attacks & pawn_capture_targets_;
+    const Bitboard pushes =
+        PawnPushes(from, side_to_move_, position_.occupancy());
     return captures | pushes;
   }
 
@@ -98,11 +99,12 @@ class MoveTargets {
   const Colour opponent_ = Opposite(side_to_move_);
   const Bitboard pawns_ = position_.pieces(side_to_move_, PieceType::kPawn);
   const Bitboard opponent_king_ = position_.pieces(opponent_, PieceType::kKing);
-  const Bitboard destinations_ =
+  const Bitboard non_pawn_targets_ =
       ~(position_.occupancy(side_to_move_) | opponent_king_);
-  const Bitboard capturable_pieces_ =
-      position_.occupancy(opponent_) & ~opponent_king_;
   const Bitboard en_passant_target_ = position_.EnPassantTarget();
+  // En passant is the only capture that lands on an empty square.
+  const Bitboard pawn_capture_targets_ =
+      (position_.occupancy(opponent_) & ~opponent_king_) | en_passant_target_;
 };
 
 }  // namespace

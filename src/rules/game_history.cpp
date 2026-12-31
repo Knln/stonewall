@@ -21,7 +21,7 @@ Position SnapshotForRepetition(const Position& position) {
   if (snapshot.EnPassantTarget()) {
     std::vector<Move> candidates;
     GeneratePseudoLegalMoves(position, candidates);
-    // A pinned pawn can have an en passant target without changing our options.
+    // En passant only changes the position for repetition if we can play it.
     if (std::ranges::any_of(candidates, [&position](Move move) {
           return move.type() == MoveType::kEnPassant && IsLegal(position, move);
         })) {

@@ -65,7 +65,7 @@ add_library(stonewall_evaluation STATIC src/evaluation/pesto.cpp)
 target_link_libraries(stonewall_evaluation PUBLIC stonewall_position)
 
 add_library(stonewall_search STATIC EXCLUDE_FROM_ALL src/search/search.cpp)
-target_link_libraries(stonewall_search PUBLIC stonewall_rules)
+target_link_libraries(stonewall_search PUBLIC stonewall_rules PRIVATE stonewall_evaluation)
 
 add_executable(stonewall src/app/engine_main.cpp)
 target_link_libraries(stonewall PRIVATE stonewall_tools)
@@ -94,6 +94,9 @@ if(BUILD_TESTING)
     add_stonewall_test(rules legal_moves)
     add_stonewall_test(tools perft)
     add_stonewall_test(evaluation pesto)
+    add_stonewall_test(search search)
+    find_package(Threads REQUIRED)
+    target_link_libraries(search_test PRIVATE stonewall_evaluation Threads::Threads)
     # Depth five makes and undoes nearly five million moves, even under ASan.
     set_tests_properties(perft PROPERTIES TIMEOUT 120)
     add_test(NAME board COMMAND ${CMAKE_COMMAND}

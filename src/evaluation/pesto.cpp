@@ -12,32 +12,36 @@
 namespace stonewall {
 
 int Evaluate(const Position& position) {
-  int middlegame = 0;
-  int endgame = 0;
-  int phase = 0;
+  int middlegame_score = 0;
+  int endgame_score = 0;
+  int game_phase = 0;
+
   for (const Colour side : {Colour::kWhite, Colour::kBlack}) {
     const int sign = side == position.side_to_move ? 1 : -1;
-    const auto& pieces = position.piece_bitboards(side);
-    for (std::size_t type = 0; type < pieces.size(); ++type) {
-      Bitboard squares = pieces[type];
+    // PeSTO starts at a8. We start at a1, so only White needs a rank flip.
+    const unsigned rank_flip = side == Colour::kWhite ? 56u : 0u;
+    const auto& by_piece_type = position.piece_bitboards(side);
+    for (std::size_t type = 0; type < by_piece_type.size(); ++type) {
+      Bitboard squares = by_piece_type[type];
       while (squares) {
         const Square square = PopFirstSquare(squares);
-        // PeSTO starts at a8. We start at a1, so only White needs a rank flip.
-        const unsigned index = side == Colour::kWhite ? square.bit_index() ^ 56u
-                                                      : square.bit_index();
-        middlegame += sign * (pesto::kMiddlegameValues[type] +
-                              pesto::kMiddlegameTables[type][index]);
-        endgame += sign * (pesto::kEndgameValues[type] +
-                           pesto::kEndgameTables[type][index]);
-        phase += pesto::kPhaseWeights[type];
+        const unsigned table_index = square.bit_index() ^ rank_flip;
+        middlegame_score +=
+            sign * (pesto::kMiddlegameValues[type] +
+                    pesto::kMiddlegameTables[type][table_index]);
+        endgame_score += sign * (pesto::kEndgameValues[type] +
+                                 pesto::kEndgameTables[type][table_index]);
+        game_phase += pesto::kPhaseWeights[type];
       }
     }
   }
 
   // Promotions can leave more material on the board than we started with.
   constexpr int kStartingPhase = 24;
-  phase = std::min(phase, kStartingPhase);
-  return (middlegame * phase + endgame * (kStartingPhase - phase)) /
+  const int middlegame_weight = std::min(game_phase, kStartingPhase);
+  const int endgame_weight = kStartingPhase - middlegame_weight;
+  return (middlegame_score * middlegame_weight +
+          endgame_score * endgame_weight) /
          kStartingPhase;
 }
 

@@ -182,7 +182,7 @@ function App() {
       </section>
       <aside>
         <article className="analysis">
-          <h2><Cpu/>Stonewall<span className="depth">Depth 2</span></h2>
+          <h2><Cpu/>Stonewall<span className="depth">Depth 5</span></h2>
           <div className="score"><strong>{ready ? evaluation : '…'}</strong>
             {error ? <button onClick={() => refresh(retry + 1)}>
               {claimPending ? 'Retry claim' : 'Retry analysis'}

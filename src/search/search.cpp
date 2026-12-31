@@ -1,14 +1,12 @@
 #include "search/search.hpp"
 
-#include <cstdlib>
-#include <initializer_list>
+#include <algorithm>
 #include <optional>
 #include <vector>
 
+#include "evaluation/evaluation.hpp"
 #include "position/chess_move.hpp"
-#include "position/chess_piece.hpp"
 #include "position/chess_position.hpp"
-#include "position/chess_square.hpp"
 #include "rules/game_history.hpp"
 #include "rules/move_generation.hpp"
 #include "rules/move_play.hpp"
@@ -16,72 +14,71 @@
 namespace stonewall {
 namespace {
 
-constexpr int kMateScore = 30000;
+constexpr int kBoardMateScore = 30000;
 constexpr int kInfiniteScore = 32000;
+constexpr int kMateScore = kInfiniteScore - 1;
 
-// The centre sits between four squares. Double the distances so we can
-// use integers. A corner scores 0 and each of d4, e4, d5 and e5 scores 12.
-int CentreBonus(Square square) {
-  const int file_distance = std::abs(2 * (square.file() - 'a') - 7);
-  const int rank_distance = std::abs(2 * square.rank() - 9);
-  return 14 - file_distance - rank_distance;
+int MatedIn(unsigned ply) {
+  // Mate on ply 3 beats mate on ply 5. If we're losing, hold out longer.
+  constexpr unsigned kMaxMatePly = kMateScore - kBoardMateScore;
+  return -kMateScore + static_cast<int>(std::min(ply, kMaxMatePly));
 }
 
-int Evaluate(const Position& position) {
-  constexpr int kPieceValues[] = {100, 320, 330, 500, 900, 0};
-  int score = 0;
-  for (const Colour colour : {Colour::kWhite, Colour::kBlack}) {
-    for (const PieceType type :
-         {PieceType::kPawn, PieceType::kKnight, PieceType::kBishop,
-          PieceType::kRook, PieceType::kQueen}) {
-      Bitboard pieces = position.pieces(colour, type);
-      while (pieces) {
-        const Square square = PopFirstSquare(pieces);
-        int value = kPieceValues[static_cast<unsigned>(type)];
-        if (type == PieceType::kKnight || type == PieceType::kBishop) {
-          value += 3 * CentreBonus(square);
-        } else if (type == PieceType::kPawn) {
-          value += CentreBonus(square);
-        }
-        score += colour == position.side_to_move ? value : -value;
-      }
-    }
-  }
-  return score;
-}
-
-}  // namespace
-
-Analysis Search(Position& position, GameHistory& history, unsigned depth) {
+Analysis Negamax(Position& position, GameHistory& history, unsigned depth,
+                 unsigned ply, int alpha, int beta) {
   std::vector<Move> legal_moves;
   GenerateLegalMoves(position, legal_moves);
   const GameOutcome outcome = history.Outcome(position, legal_moves);
   if (outcome != GameOutcome::kOngoing) {
-    return {outcome == GameOutcome::kCheckmate ? -kMateScore : 0, std::nullopt,
-            outcome, std::nullopt};
+    const int score = outcome == GameOutcome::kCheckmate ? MatedIn(ply) : 0;
+    return {score, std::nullopt, outcome, std::nullopt};
   }
+
   const auto draw_claim = history.Claim(position, legal_moves);
   if (depth == 0) {
     const int score = Evaluate(position);
-    return {draw_claim && score < 0 ? 0 : score, std::nullopt, outcome,
+    return {draw_claim ? std::max(score, 0) : score, std::nullopt, outcome,
             draw_claim};
   }
 
-  Analysis best{draw_claim ? 0 : -kInfiniteScore, std::nullopt, outcome,
-                draw_claim};
+  // A draw claim is worth zero. Only play on if we can do better.
+  Analysis result{draw_claim ? 0 : -kInfiniteScore, std::nullopt, outcome,
+                  draw_claim};
+  alpha = std::max(alpha, result.score);
+  if (alpha >= beta) {
+    return result;
+  }
+
   for (const Move move : legal_moves) {
     const auto undo = MakeMove(position, move).value();
     history.Push(position);
-    // The reply is scored from our opponent's side of the board.
-    const int score = -Search(position, history, depth - 1).score;
+    // A lower bound for us is an upper bound for our opponent.
+    const int score =
+        -Negamax(position, history, depth - 1, ply + 1, -beta, -alpha).score;
     history.Pop();
     UnmakeMove(position, undo);
-    if (score > best.score) {
-      best.score = score;
-      best.best_move = move;
+
+    if (score > result.score) {
+      result.score = score;
+      result.best_move = move;
+    }
+    alpha = std::max(alpha, score);
+    if (alpha >= beta) {
+      // Our opponent already has a better reply or one just as good.
+      break;
     }
   }
-  return best;
+  return result;
+}
+
+}  // namespace
+
+Analysis Search(Position position, GameHistory history, unsigned depth) {
+  Analysis result =
+      Negamax(position, history, depth, 0, -kInfiniteScore, kInfiniteScore);
+  // The board only needs to know which side mates.
+  result.score = std::clamp(result.score, -kBoardMateScore, kBoardMateScore);
+  return result;
 }
 
 }  // namespace stonewall

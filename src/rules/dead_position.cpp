@@ -12,7 +12,7 @@
 namespace stonewall {
 namespace {
 
-bool HasDeadMaterial(const Position& position) {
+bool HasInsufficientMaterial(const Position& position) {
   const Bitboard kings = position.pieces(Colour::kWhite, PieceType::kKing) |
                          position.pieces(Colour::kBlack, PieceType::kKing);
   const Bitboard non_king_pieces = position.occupancy() & ~kings;
@@ -58,14 +58,16 @@ bool CanKingTakePawn(Position board, Colour side) {
 
 bool HasLockedPawns(const Position& position,
                     std::span<const Move> legal_moves) {
-  const Bitboard white = position.pieces(Colour::kWhite, PieceType::kPawn);
-  const Bitboard black = position.pieces(Colour::kBlack, PieceType::kPawn);
-  const Bitboard pawns = white | black;
+  const Bitboard white_pawns =
+      position.pieces(Colour::kWhite, PieceType::kPawn);
+  const Bitboard black_pawns =
+      position.pieces(Colour::kBlack, PieceType::kPawn);
+  const Bitboard pawns = white_pawns | black_pawns;
   if (!pawns || std::popcount(position.occupancy() & ~pawns) != 2) {
     return false;
   }
   // A king blocking a push can move away. Only count pawns as blockers.
-  if (((white << 8) | (black >> 8)) & ~pawns) {
+  if (((white_pawns << 8) | (black_pawns >> 8)) & ~pawns) {
     return false;
   }
   // FEN records a double push even when nobody can take en passant.
@@ -94,16 +96,21 @@ bool IsDeadPosition(const Position& position,
   if (legal_moves.empty()) {
     return false;
   }
-  if (HasDeadMaterial(position) || HasLockedPawns(position, legal_moves)) {
+  if (HasInsufficientMaterial(position) ||
+      HasLockedPawns(position, legal_moves)) {
     return true;
   }
-  // Two knights can mate, but sometimes the lone king has to take one.
+  // If every reply is a capture, check what we have left after each one.
   for (const Move move : legal_moves) {
     if (!position.piece_on(move.to())) {
       return false;
     }
     Position next = position;
-    if (!MakeMove(next, move) || !HasDeadMaterial(next)) {
+    if (!MakeMove(next, move)) {
+      return false;
+    }
+    // After a capture there is no en passant reply to check.
+    if (!HasInsufficientMaterial(next) && !HasLockedPawns(next, {})) {
       return false;
     }
   }

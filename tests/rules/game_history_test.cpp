@@ -153,6 +153,10 @@ int main() {
       Position::FromFen("8/8/8/8/8/2k5/n7/Kn6 w - - 0 1").value();
   const auto locked_pawns =
       Position::FromFen("k7/8/8/p1p1p1p1/P1P1P1P1/8/8/K7 w - a6 0 30").value();
+  const auto forced_capture_locked_pawns =
+      Position::FromFen("k7/8/8/8/8/p1p1p1p1/P1P1P1P1/Kr6 w - - 1 61").value();
+  const auto forced_capture_open_file =
+      Position::FromFen("k7/8/8/8/8/p1p1p3/P1P1P3/Kr6 w - - 1 61").value();
   const auto king_can_cross =
       Position::FromFen("k7/8/8/p1p1p3/P1P1P3/8/8/K7 w - - 0 1").value();
   constexpr std::array<std::string_view, 4> kKingCycle{"e1f1", "a8b8", "f1e1",
@@ -177,6 +181,12 @@ int main() {
           GameHistory(must_take_either_knight), GameOutcome::kDeadPosition) ||
       !ExpectOutcome("neither king can cross", locked_pawns,
                      GameHistory(locked_pawns), GameOutcome::kDeadPosition) ||
+      !ExpectOutcome("Kxb1 leaves locked pawns", forced_capture_locked_pawns,
+                     GameHistory(forced_capture_locked_pawns),
+                     GameOutcome::kDeadPosition) ||
+      !ExpectOutcome("Kxb1 leaves a way round", forced_capture_open_file,
+                     GameHistory(forced_capture_open_file),
+                     GameOutcome::kOngoing) ||
       !ExpectOutcome("king can walk round the pawns", king_can_cross,
                      GameHistory(king_can_cross), GameOutcome::kOngoing) ||
       !ExpectOutcome("two knights can mate with help", two_knights,

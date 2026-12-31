@@ -18,6 +18,14 @@ test('the board starts at a1 and the suggested reply is playable', () => {
   assert.notEqual(next.board, start.board)
 })
 
+test('five-ply PeSTO search after e4 reports the score from White’s side', () => {
+  const afterE4 = analyse('e2e4')
+  assert.equal(afterE4.best, 'b8c6')
+  assert.equal(afterE4.score, -87)
+  assert.equal(afterE4.board,
+    'RNBQKBNRPPPP.PPP' + '........' + '....P...' + '.'.repeat(16) + 'pppppppprnbqkbnr')
+})
+
 test('Black takes mate in one and White has no reply', () => {
   const line = ['f2f3', 'e7e5', 'g2g4']
   const black = analyse(...line)
