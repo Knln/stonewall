@@ -10,6 +10,7 @@
 #include "rules/game_history.hpp"
 #include "rules/move_generation.hpp"
 #include "rules/move_play.hpp"
+#include "search/move_ordering.hpp"
 
 namespace stonewall {
 namespace {
@@ -49,6 +50,7 @@ Analysis Negamax(Position& position, GameHistory& history, unsigned depth,
     return result;
   }
 
+  OrderMoves(position, legal_moves);
   for (const Move move : legal_moves) {
     const auto undo = MakeMove(position, move).value();
     history.Push(position);

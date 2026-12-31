@@ -64,7 +64,9 @@ target_link_libraries(stonewall_tools PUBLIC stonewall_rules)
 add_library(stonewall_evaluation STATIC src/evaluation/pesto.cpp)
 target_link_libraries(stonewall_evaluation PUBLIC stonewall_position)
 
-add_library(stonewall_search STATIC EXCLUDE_FROM_ALL src/search/search.cpp)
+add_library(stonewall_search STATIC EXCLUDE_FROM_ALL
+    src/search/move_ordering.cpp
+    src/search/search.cpp)
 target_link_libraries(stonewall_search PUBLIC stonewall_rules PRIVATE stonewall_evaluation)
 
 add_executable(stonewall src/app/engine_main.cpp)
@@ -94,6 +96,7 @@ if(BUILD_TESTING)
     add_stonewall_test(rules legal_moves)
     add_stonewall_test(tools perft)
     add_stonewall_test(evaluation pesto)
+    add_stonewall_test(search move_ordering)
     add_stonewall_test(search search)
     find_package(Threads REQUIRED)
     target_link_libraries(search_test PRIVATE stonewall_evaluation Threads::Threads)
