@@ -27,6 +27,11 @@ int MatedIn(unsigned ply) {
 
 Analysis Negamax(Position& position, GameHistory& history, unsigned depth,
                  unsigned ply, int alpha, int beta) {
+  if (depth == 0 && history.CanConfirmPlayWithoutClaim(position)) {
+    return {Evaluate(position), std::nullopt, GameOutcome::kOngoing,
+            std::nullopt};
+  }
+
   std::vector<Move> legal_moves;
   GenerateLegalMoves(position, legal_moves);
   const GameOutcome outcome = history.Outcome(position, legal_moves);

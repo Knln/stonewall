@@ -13,6 +13,7 @@
 namespace {
 
 using stonewall::GenerateLegalMoves;
+using stonewall::HasLegalMove;
 using stonewall::IsLegal;
 using stonewall::MakeMove;
 using stonewall::Move;
@@ -27,6 +28,11 @@ bool ExpectLegalMoves(const Position& position,
                       std::initializer_list<std::string_view> expected_moves) {
   std::vector<Move> moves;
   GenerateLegalMoves(position, moves);
+  const bool can_move = expected_moves.size() != 0;
+  if (HasLegalMove(position) != can_move) {
+    std::cerr << "Expected both checks to agree on whether we can move\n";
+    return false;
+  }
   std::vector<std::string_view> unmatched(expected_moves);
   // Remove each match so a duplicate fails even if the total is right.
   for (const Move move : moves) {
@@ -154,7 +160,15 @@ int main() {
 
   const auto checkmate = Board("7k/6Q1/5K2/8/8/8/8/8 b - - 0 1");
   const auto stalemate = Board("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
+  const auto only_promotion = Board("7k/5Q2/6K1/8/8/8/p7/8 b - - 0 1");
+  if (!ExpectLegalMoves(only_promotion, {"a2a1n", "a2a1b", "a2a1r", "a2a1q"})) {
+    return 1;
+  }
   for (const auto& position : {checkmate, stalemate}) {
+    if (HasLegalMove(position)) {
+      std::cerr << "Expected no legal reply\n";
+      return 1;
+    }
     std::vector<Move> moves{Move::FromUci("e2e4", start).value()};
     GenerateLegalMoves(position, moves);
     if (!moves.empty()) {

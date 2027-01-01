@@ -50,6 +50,7 @@ class Move {
  private:
   // The generator already knows the move type. Skip the UCI round trip.
   friend void GeneratePseudoLegalMoves(const Position&, std::vector<Move>&);
+  friend bool HasLegalMove(const Position&);
 
   static void AppendCandidates(Square from, Square to, MoveType type,
                                std::vector<Move>& moves);

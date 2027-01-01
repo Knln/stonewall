@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "evaluation/evaluation.hpp"
+#include "position/chess_move.hpp"
 #include "position/chess_position.hpp"
 #include "rules/game_history.hpp"
 #include "rules/move_play.hpp"
@@ -17,6 +18,7 @@ using stonewall::Evaluate;
 using stonewall::GameHistory;
 using stonewall::GameOutcome;
 using stonewall::MakeMove;
+using stonewall::Move;
 using stonewall::Position;
 using stonewall::Search;
 
@@ -46,6 +48,40 @@ bool ExpectReplyAfterE4(unsigned depth, std::string_view move,
       reply.best_move->ToUci() != move) {
     std::cerr << "Expected " << move << " with a score of " << black_score
               << " for Black at depth " << depth << '\n';
+    return false;
+  }
+  return true;
+}
+
+bool ClaimsAtDepthZero() {
+  // Rxa1 resets the clock. White can claim by announcing Rc1 instead.
+  const auto pinned_rook =
+      Position::FromFen("7k/8/8/8/8/8/8/qR5K w - - 99 51").value();
+  const Analysis draw = Search(pinned_rook, GameHistory(pinned_rook), 0);
+  if (draw.score != 0 || draw.best_move || !draw.draw_claim ||
+      draw.draw_claim->reason != GameOutcome::kFiftyMove ||
+      !draw.draw_claim->intended_move ||
+      draw.draw_claim->intended_move->ToUci() == "b1a1") {
+    std::cerr << "Expected a draw claim by announcing a quiet move\n";
+    return false;
+  }
+
+  Position position;
+  GameHistory history(position);
+  for (const auto move :
+       {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1"}) {
+    if (!MakeMove(position, Move::FromUci(move, position).value())) {
+      std::cerr << "Couldn't play " << move << " in the knight cycle\n";
+      return false;
+    }
+    history.Push(position);
+  }
+  const Analysis repetition = Search(position, history, 0);
+  if (!repetition.draw_claim ||
+      repetition.draw_claim->reason != GameOutcome::kThreefoldRepetition ||
+      !repetition.draw_claim->intended_move ||
+      repetition.draw_claim->intended_move->ToUci() != "f6g8") {
+    std::cerr << "Expected Black to be able to claim by announcing Ng8\n";
     return false;
   }
   return true;
@@ -82,6 +118,10 @@ int main() {
   if (!ExpectReplyAfterE4(2, "g8f6", -32) ||
       !ExpectReplyAfterE4(4, "b8c6", -113) ||
       !ExpectReplyAfterE4(5, "b8c6", 87) || !MatchesExhaustiveSearch() ||
+      !ClaimsAtDepthZero() ||
+      // The bishop pins the rook on b2 and the king has no escape.
+      !ExpectDraw("8/8/8/8/1n6/2b5/1R6/K1k5 w - - 0 1",
+                  GameOutcome::kStalemate) ||
       !ExpectDraw("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", GameOutcome::kStalemate) ||
       !ExpectDraw("7k/8/6K1/8/8/8/8/2B5 w - - 0 1",
                   GameOutcome::kDeadPosition) ||

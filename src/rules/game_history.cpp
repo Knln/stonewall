@@ -63,6 +63,34 @@ std::size_t GameHistory::Repetitions(const Position& snapshot,
       std::ranges::count(recent_positions, snapshot));
 }
 
+std::size_t GameHistory::CurrentRepetitions(const Position& position) const {
+  return Repetitions(repetition_positions_.back(),
+                     std::size_t{position.halfmove_clock} + 1);
+}
+
+bool GameHistory::CanReachThreefold(const Position& position) const {
+  // To repeat twice, both players must move away and back twice.
+  return repetition_positions_.size() >= 8 && position.halfmove_clock >= 7;
+}
+
+bool GameHistory::CanConfirmPlayWithoutClaim(const Position& position) const {
+  // A claim by intended move can come a ply before a claim on the board.
+  if (position.halfmove_clock >= kFiftyMoveClaimHalfmoves - 1 ||
+      CanReachThreefold(position) || CurrentRepetitions(position) >= 3) {
+    return false;
+  }
+
+  // Even a forced capture leaves our own rook or queen on the board.
+  // With neither, we need the full dead position check.
+  const Colour side = position.side_to_move;
+  if (!position.pieces(side, PieceType::kRook) &&
+      !position.pieces(side, PieceType::kQueen)) {
+    return false;
+  }
+
+  return HasLegalMove(position);
+}
+
 GameOutcome GameHistory::Outcome(const Position& position,
                                  std::span<const Move> legal_moves) const {
   if (legal_moves.empty()) {
@@ -72,8 +100,7 @@ GameOutcome GameHistory::Outcome(const Position& position,
   if (IsDeadPosition(position, legal_moves)) {
     return GameOutcome::kDeadPosition;
   }
-  if (Repetitions(repetition_positions_.back(),
-                  std::size_t{position.halfmove_clock} + 1) >= 5) {
+  if (CurrentRepetitions(position) >= 5) {
     return GameOutcome::kFivefoldRepetition;
   }
   if (position.halfmove_clock >= kSeventyFiveMoveDrawHalfmoves) {
@@ -84,17 +111,14 @@ GameOutcome GameHistory::Outcome(const Position& position,
 
 std::optional<DrawClaim> GameHistory::Claim(
     Position& position, std::span<const Move> legal_moves) const {
-  if (Repetitions(repetition_positions_.back(),
-                  std::size_t{position.halfmove_clock} + 1) >= 3) {
+  if (CurrentRepetitions(position) >= 3) {
     return DrawClaim{GameOutcome::kThreefoldRepetition, std::nullopt};
   }
   if (position.halfmove_clock >= kFiftyMoveClaimHalfmoves) {
     return DrawClaim{GameOutcome::kFiftyMove, std::nullopt};
   }
 
-  // To repeat twice, both players must move away and back twice.
-  const bool can_reach_threefold =
-      repetition_positions_.size() >= 8 && position.halfmove_clock >= 7;
+  const bool can_reach_threefold = CanReachThreefold(position);
   if (!can_reach_threefold &&
       position.halfmove_clock < kFiftyMoveClaimHalfmoves - 1) {
     return std::nullopt;

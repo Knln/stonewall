@@ -38,6 +38,9 @@ class GameHistory {
   void Push(const Position& position);
   void Pop();
 
+  // A false result means we still need to check the full set of replies.
+  [[nodiscard]] bool CanConfirmPlayWithoutClaim(const Position& position) const;
+
   [[nodiscard]] GameOutcome Outcome(const Position& position,
                                     std::span<const Move> legal_moves) const;
   // Call after Outcome reports that the game is still in play.
@@ -45,6 +48,8 @@ class GameHistory {
       Position& position, std::span<const Move> legal_moves) const;
 
  private:
+  [[nodiscard]] std::size_t CurrentRepetitions(const Position& position) const;
+  [[nodiscard]] bool CanReachThreefold(const Position& position) const;
   [[nodiscard]] std::size_t Repetitions(const Position& snapshot,
                                         std::size_t positions_to_check) const;
 

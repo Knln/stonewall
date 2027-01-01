@@ -21,6 +21,7 @@ void GeneratePseudoLegalMoves(const Position& position,
 // Sparse boards are useful for attack tests. Playing requires one king
 // per side, otherwise the list is empty.
 void GenerateLegalMoves(const Position& position, std::vector<Move>& moves);
+[[nodiscard]] bool HasLegalMove(const Position& position);
 
 }  // namespace stonewall
 

@@ -7,6 +7,7 @@
 #include "position/chess_piece.hpp"
 #include "position/chess_position.hpp"
 #include "position/chess_square.hpp"
+#include "rules/move_play.hpp"
 
 namespace stonewall {
 namespace {
@@ -137,9 +138,11 @@ bool IsPseudoLegal(const Position& position, Move move) {
          move.type() == targets.Type(move.from(), move.to());
 }
 
-void GeneratePseudoLegalMoves(const Position& position,
-                              std::vector<Move>& moves) {
-  moves.clear();
+namespace {
+
+// Stop as soon as the caller has the reply it needs.
+template <typename Visitor>
+bool VisitMoveTargets(const Position& position, Visitor visit) {
   const Colour side_to_move = position.side_to_move;
   const MoveTargets targets(position);
   Bitboard origins = position.occupancy(side_to_move);
@@ -148,16 +151,40 @@ void GeneratePseudoLegalMoves(const Position& position,
     Bitboard destinations = targets.From(from);
     while (destinations) {
       const Square to = PopFirstSquare(destinations);
-      Move::AppendCandidates(from, to, targets.Type(from, to), moves);
+      if (visit(from, to, targets.Type(from, to))) {
+        return true;
+      }
     }
   }
 
   Bitboard castling_targets = CastlingTargets(position);
   while (castling_targets) {
     const Square king_from = HomeSquare(side_to_move, 'e');
-    Move::AppendCandidates(king_from, PopFirstSquare(castling_targets),
-                           MoveType::kCastling, moves);
+    const Square to = PopFirstSquare(castling_targets);
+    if (visit(king_from, to, MoveType::kCastling)) {
+      return true;
+    }
   }
+  return false;
+}
+
+}  // namespace
+
+void GeneratePseudoLegalMoves(const Position& position,
+                              std::vector<Move>& moves) {
+  moves.clear();
+  VisitMoveTargets(position, [&moves](Square from, Square to, MoveType type) {
+    Move::AppendCandidates(from, to, type, moves);
+    return false;
+  });
+}
+
+bool HasLegalMove(const Position& position) {
+  const auto legal_reply = [&position](Square from, Square to, MoveType type) {
+    // The promotion piece makes no difference to our own king's safety.
+    return IsLegal(position, Move(from, to, type));
+  };
+  return VisitMoveTargets(position, legal_reply);
 }
 
 }  // namespace stonewall
