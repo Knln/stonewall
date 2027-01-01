@@ -56,7 +56,7 @@ Open the local URL Vite prints. The command builds `stonewall_analysis` in
 - **Play engine** starts a game as White or Black. Use **Analyse this game** to take over both sides.
 - **Claim draw** appears when you can claim threefold repetition or the 50-move rule.
 
-The opponent looks five plies ahead and uses PeSTO to score the resulting
+The opponent looks six plies ahead and uses PeSTO to score the resulting
 positions. Positive scores on the board favour White. The board and
 engine recognise mate, stalemate, fivefold repetition and the 75-move rule.
 We also recognise insufficient material and locked pawn endings where neither

@@ -40,7 +40,7 @@ std::string_view OutcomeName(GameOutcome outcome) {
 }
 
 int PrintAnalysis(Position& position, GameHistory& history, bool claim_draw) {
-  constexpr unsigned kSearchDepth = 5;
+  constexpr unsigned kSearchDepth = 6;
   // A claim depends on the moves already played and the legal replies.
   Analysis result = Search(position, history, claim_draw ? 0 : kSearchDepth);
   if (claim_draw) {

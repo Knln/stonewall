@@ -35,24 +35,23 @@ bool ExpectDraw(std::string_view fen, GameOutcome expected) {
   return true;
 }
 
-bool MatchesExhaustiveSearch() {
+bool ExpectReplyAfterE4(unsigned depth, std::string_view move,
+                        int black_score) {
   const auto after_e4 =
       Position::FromFen(
           "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1")
           .value();
-  const Analysis reply = Search(after_e4, GameHistory(after_e4), 2);
-  if (reply.score != -32 || !reply.best_move ||
-      reply.best_move->ToUci() != "g8f6") {
-    std::cerr << "Expected Nf6 with a score of -32 for Black\n";
+  const Analysis reply = Search(after_e4, GameHistory(after_e4), depth);
+  if (reply.score != black_score || !reply.best_move ||
+      reply.best_move->ToUci() != move) {
+    std::cerr << "Expected " << move << " with a score of " << black_score
+              << " for Black at depth " << depth << '\n';
     return false;
   }
-  const Analysis four_plies = Search(after_e4, GameHistory(after_e4), 4);
-  if (four_plies.score != -113 || !four_plies.best_move ||
-      four_plies.best_move->ToUci() != "b8c6") {
-    std::cerr << "Expected Nc6 with a score of -113 for Black\n";
-    return false;
-  }
+  return true;
+}
 
+bool MatchesExhaustiveSearch() {
   // The pawn on e3 can take the queen after Qxd2. At three plies the
   // exhaustive search preferred Qc1 and scored it at +441.
   auto position =
@@ -80,7 +79,9 @@ bool MatchesExhaustiveSearch() {
 }  // namespace
 
 int main() {
-  if (!MatchesExhaustiveSearch() ||
+  if (!ExpectReplyAfterE4(2, "g8f6", -32) ||
+      !ExpectReplyAfterE4(4, "b8c6", -113) ||
+      !ExpectReplyAfterE4(5, "b8c6", 87) || !MatchesExhaustiveSearch() ||
       !ExpectDraw("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", GameOutcome::kStalemate) ||
       !ExpectDraw("7k/8/6K1/8/8/8/8/2B5 w - - 0 1",
                   GameOutcome::kDeadPosition) ||
