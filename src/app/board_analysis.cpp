@@ -1,3 +1,4 @@
+#include <chrono>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -41,8 +42,12 @@ std::string_view OutcomeName(GameOutcome outcome) {
 
 int PrintAnalysis(Position& position, GameHistory& history, bool claim_draw) {
   constexpr unsigned kSearchDepth = 6;
+  // The web server kills us after 15 seconds. Answer well before that.
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds{10};
   // A claim depends on the moves already played and the legal replies.
-  Analysis result = Search(position, history, claim_draw ? 0 : kSearchDepth);
+  Analysis result =
+      Search(position, history, claim_draw ? 0 : kSearchDepth, deadline);
   if (claim_draw) {
     if (!result.draw_claim) {
       return 1;

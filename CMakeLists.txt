@@ -69,8 +69,8 @@ add_library(stonewall_search STATIC EXCLUDE_FROM_ALL
     src/search/search.cpp)
 target_link_libraries(stonewall_search PUBLIC stonewall_rules PRIVATE stonewall_evaluation)
 
-add_executable(stonewall src/app/engine_main.cpp)
-target_link_libraries(stonewall PRIVATE stonewall_tools)
+add_executable(stonewall src/app/engine_main.cpp src/app/uci.cpp)
+target_link_libraries(stonewall PRIVATE stonewall_search stonewall_tools)
 target_compile_definitions(stonewall PRIVATE STONEWALL_VERSION="${PROJECT_VERSION}")
 
 add_executable(stonewall_analysis EXCLUDE_FROM_ALL src/app/board_analysis.cpp)

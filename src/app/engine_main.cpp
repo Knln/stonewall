@@ -6,6 +6,7 @@
 #include <system_error>
 #include <vector>
 
+#include "app/uci.hpp"
 #include "position/chess_move.hpp"
 #include "position/chess_piece.hpp"
 #include "position/chess_position.hpp"
@@ -122,6 +123,10 @@ void PrintLegalMoves(const stonewall::Position& position) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
+  if (argc == 1) {
+    stonewall::RunUci(std::cin, std::cout);
+    return 0;
+  }
   if (argc > 1 && (std::string_view{argv[1]} == "--perft" ||
                    std::string_view{argv[1]} == "--divide")) {
     return RunPerftCommand({argv + 1, argv + argc});
@@ -159,13 +164,14 @@ int main(int argc, char* argv[]) {
       PrintLegalMoves(position);
     }
   } else {
-    std::cout << "Usage: stonewall [--board] [--moves] [MOVE|undo]...\n"
+    std::cout << "Usage: stonewall              Start the UCI engine\n"
+                 "       stonewall [--board] [--moves] [MOVE|undo]...\n"
                  "       stonewall (--perft|--divide) DEPTH [--fen FEN] "
                  "[MOVE|undo]...\n"
                  "C++23 chess engine.\n"
                  "  --perft    Count legal move sequences at depth 0 to 13\n"
                  "  --divide   Also show each first move and its count\n"
-                 "  --help     Show this help (also the default)\n"
+                 "  --help     Show this help\n"
                  "  --version  Show the project version\n"
                  "  --board    Print the board after the given moves\n"
                  "  --moves    List legal moves for the side to move\n"
